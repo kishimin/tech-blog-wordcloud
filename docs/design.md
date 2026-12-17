@@ -200,6 +200,10 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 | `analyze.yml`            | 5 分ごと・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
 | `mutation-weekly.yml`    | 毎週月曜 4:00 JST・手動     | Stryker と mutmut の全体実行。80% 未満なら Issue を立てる     |
 
+全体のスコアは、ツールごとに、検出したミュータント（Stryker は killed と timeout、mutmut は killed と timeout）の数を、
+検出したものと生き残ったもの（survived と no coverage）の合計で割った値とする。範囲は、Python は `analysis/src` のすべて、
+TypeScript は `web/**/src` のすべてである。
+
 ### 7.2 PR の検査
 
 | 技術           | 整形                  | Lint・静的解析                                                         | 型                          | テスト・ゲート                                         |
@@ -212,10 +216,18 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 | ワークフロー   | ―                     | actionlint、zizmor                                                     | ―                           | action の SHA 固定を検査                               |
 | リポジトリ全体 | ―                     | gitleaks                                                               | ―                           | Acceptance Test の無改変検査（merge base から、ADR-0067・0073） |
 
-- カバレッジの閾値は `pull_request` でだけ強制する（ADR-0065）。
+- `ci-pull-request.yml` のジョブは `python`、`typescript`、`markdown`、`workflows`、`secrets`、`acceptance-lock`、
+  `mutation-python`、`mutation-typescript` とする。
+- SQL（D1）と画面の行は、対象のコードを置く Issue（SQL は D1 の Issue #3、画面は閲覧画面の Issue #7）で
+  `ci-pull-request.yml` へ加える。開発基盤の Issue（#2）の時点では、検査する対象のコードがまだ無い（2026-12-18 オーナー承認）。
+- カバレッジの閾値は `pull_request` でだけ強制する（ADR-0065）。集計の単位は、Python は `analysis/src` 全体、
+  TypeScript は `web/**/src` 全体である。
 - 抑制コメント（`# noqa`、`eslint-disable`、`@ts-expect-error`、`# pyright: ignore`）は、理由を同じ行に書いたものだけを許し、Lint で検査する。
+  理由は、マーカー（と対象の規則名）の後ろに ` -- ` で区切って書く、空白だけではない文字列である（例: `# noqa: E501 -- 長い URL`）。
+  ESLint の指令の説明と同じ形で、ruff と pyright もこの形の抑制を認める。
 - Stryker の PR 実行は、merge base から変更した `web/**/src` のファイルだけを `--mutate` に渡す。対象が無ければ成功とする。
-- mutmut の PR 実行で、変更したモジュールだけに絞る方法は開発基盤の Issue で確かめる。絞れない場合は全体を実行する。
+- mutmut の PR 実行は、merge base から変更した `analysis/src` のファイルのミューテーションスコアが 80% 未満なら失敗とし、
+  対象が無ければ成功とする。変更したファイルだけに絞る方法は開発基盤の Issue で確かめる。絞れない場合は全体を実行する。
 
 ### 7.3 テストのサイズ
 
