@@ -237,6 +237,20 @@ ADR-0004 に従う。
   - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
 - `wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
   Worker の secret は使わない。
+
+Cloudflare 側は次のとおり作成済みである（2026-12-17）。
+
+| 項目                         | 値                                                                   |
+| ---------------------------- | -------------------------------------------------------------------- |
+| 本番の URL                   | `https://tech-blog-wordcloud.kishimin.workers.dev`                   |
+| Access のアプリケーション    | `tech-blog-wordcloud`（セルフホスト型、宛先 `/admin` と `/api/admin`） |
+| Access のポリシー            | `tech-blog-wordcloud owner only`（Allow、オーナーのメールアドレス 1 つ） |
+| `ACCESS_TEAM_DOMAIN`         | `https://misty-hall-1743.cloudflareaccess.com`                        |
+| `ACCESS_AUD`                 | `6f188fb46308d295ab538e32ad868b27e5eb03e376a9a7b1d2391239c29bc499`    |
+
+Access の宛先がパスの配下（`/admin/...`、`/api/admin/...`）まで含むかは、まだ確かめていない。管理サイトの Issue（#8）で
+デプロイ後に確かめ、含まなければ宛先に配下のパターンを足す。いずれにしても Worker 自身の JWT 検証（6 章）が、
+Access の設定に漏れがあった場合の二重の守りになる。
 - Workers Builds の連携と Access のアプリケーションの作成は、Cloudflare のダッシュボードで行う（#10）。
 
 ## 8.1 Workers Builds の確認事項
