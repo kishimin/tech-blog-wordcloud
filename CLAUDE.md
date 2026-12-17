@@ -38,7 +38,7 @@
 
 ## 無人実行
 
-定期タスク `tech-blog-wordcloud-issue-loop` から起動された場合、確認を求めて待たない。
+定期タスク `tech-blog-wordcloud` から起動された場合、確認を求めて待たない。
 資料に答えが無い判断は `defer-decision` に従って Issue へ質問を残し（`needs-decision` ラベル）、次の Issue へ進む。
 
 ### push とマージ
