@@ -2,6 +2,25 @@
 
 閲覧画面と管理サイトの構成・操作・見た目の方針である。見た目の値は自動テストで比べない（VRT・手動確認・Storybook で確かめる）。
 
+## 0. デザインの正（Figma）
+
+見た目（色・余白・角丸・文字・配置）の正は、次の Figma ファイルである。この文書は構成と振る舞いの正であり、
+見た目について両者が食い違うときは Figma に合わせる。デザインを変えるときは、先に Figma を変えてから実装する。
+
+- ファイル: `https://www.figma.com/design/S7VdQMBAxG0nCN0R7nW2cL`（file key `S7VdQMBAxG0nCN0R7nW2cL`）
+- ページ `Screens` のノード（ADR-0078 に従い、名前ではなくノード ID で参照する）
+
+| ノード ID | 名前                 | 内容                                                                 |
+| --------- | -------------------- | -------------------------------------------------------------------- |
+| `3:2`     | Components           | Button、Tab、NavItem、StatusBadge、TextField、Chip、Checkbox、Stat   |
+| `4:2`     | 閲覧画面 / Desktop   | 2 章の閲覧画面（1440 幅）                                            |
+| `5:19`    | 管理サイト / Desktop | 3 章の管理サイト（1440 幅）                                          |
+
+- 変数: コレクション `Cool / Color`（下表のトークン）と `Cool / Dimension`（`space/4`〜`space/32`、`radius/sm`・`radius/md`・`radius/pill`）
+- 文字スタイル: `Heading/XL`、`Heading/M`、`Body/M`、`Body/M Strong`、`Label/S`、`Label/S Medium`（Noto Sans JP）
+- 実装では、Figma の変数名と同じ名前の CSS カスタムプロパティを使う（例: `--accent-cyan`、`--space-16`）
+- シアンからマゼンタへのグラデーションは、Figma では変数に結び付けられないため値で置いている（`accent-cyan` → `accent-magenta`）
+
 ## 1. 見た目の方針
 
 テーマは「Cool」。濃紺の地に、colormap `cool` のシアンからマゼンタを差し色として使う。
