@@ -17,7 +17,6 @@ Worker（Hono）が提供する API の契約である。すべて JSON（`appli
 | 403  | `forbidden`          | 管理用 API で Access の JWT を検証できない |
 | 404  | `not_found`          | 単位・語が無い                         |
 | 409  | `conflict`           | 同じ語がすでにある                     |
-| 502  | `upstream_failed`    | GitHub の API の呼び出しに失敗した     |
 
 `message` に秘密情報、トークン、メールアドレスを入れない。
 
@@ -64,12 +63,14 @@ Worker（Hono）が提供する API の契約である。すべて JSON（`appli
 ## 管理用 API（`/api/admin`）
 
 Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を検証する。検証できなければ 403。
-変更を伴う要求（`PUT`・`POST`・`DELETE`）が成功すると、Worker は `reason: settings` で解析を起動する。
-起動に失敗しても変更は保存したまま、応答の `analysis` に失敗を返す。
+変更を伴う要求（`PUT`・`POST`・`DELETE`）が成功すると、Worker は同じ D1 の batch で `reason: settings` の解析の依頼
+（`analysis_runs` の `queued`）を入れる。変更と依頼は両方入るか、どちらも入らない。応答には次を含める。
 
 ```json
-{ "analysis": { "requested": false, "error": "upstream_failed" } }
+{ "analysis": { "requested": true } }
 ```
+
+依頼は `analyze.yml` の 5 分ごとの確認で拾われる（`docs/design.md` 4.5）。Worker は GitHub を呼ばない。
 
 ### `GET /api/admin/settings` / `PUT /api/admin/settings`
 
@@ -106,8 +107,8 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 
 | メソッド | パス                     | 内容                                                                   |
 | -------- | ------------------------ | ---------------------------------------------------------------------- |
-| POST     | `/api/admin/analysis`    | 「今すぐ更新」。`reason: manual` で起動し、202 と `{ "analysis": { "requested": true } }` |
-| GET      | `/api/admin/analysis`    | 直近 10 件の起動と、GitHub Actions の実行の状態を返す                    |
+| POST     | `/api/admin/analysis`    | 「今すぐ更新」。`reason: manual` の依頼を入れ、202 と `{ "analysis": { "requested": true } }` |
+| GET      | `/api/admin/analysis`    | 直近 10 件の依頼と実行の状態を D1 から返す                               |
 
 ```json
 {
@@ -117,11 +118,24 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 }
 ```
 
-`status` は `queued`・`in_progress`・`success`・`failure`・`unknown`（GitHub に問い合わせられないとき）。
+`status` は `queued`・`in_progress`・`success`・`failure`。`url` は Actions が報告した実行の URL で、まだ無ければ `null`。
 
 ## 内部 API（`/api/internal`）
 
-GitHub Actions の解析だけが呼ぶ。`Authorization: Bearer <ANALYSIS_INGEST_TOKEN>` が必要。違えば 401。
+GitHub Actions の `analyze.yml` だけが呼ぶ。`Authorization: Bearer <OIDC トークン>` を `docs/design.md` 6 章の規則で検証する。
+違えば 401。Actions は `id-token: write` の権限で、audience `tech-blog-wordcloud` のトークンを取得して送る。
+
+### `POST /api/internal/analysis-runs/claim`
+
+いま解析するかを尋ねる（`docs/design.md` 4.5）。本文は `{ "githubRunUrl": "https://github.com/.../actions/runs/123" }`。
+
+- 解析するとき: 200 と `{ "runId": 12, "reasons": ["manual", "settings"] }`。`queued` の依頼をすべて `in_progress` にし、`githubRunUrl` を記録する
+- 解析しないとき: 204
+
+### `POST /api/internal/analysis-runs/:runId/finish`
+
+`{ "status": "success" }` または `{ "status": "failure" }`。そのとき `in_progress` にした依頼をすべてその状態にする。204。
+存在しない、またはすでに終わった `runId` は 409。
 
 ### `GET /api/internal/analysis-config`
 
@@ -141,6 +155,7 @@ GitHub Actions の解析だけが呼ぶ。`Authorization: Bearer <ANALYSIS_INGES
 
 ```json
 {
+  "runId": 12,
   "analyzedAt": "2026-12-17T21:03:12Z",
   "failedSources": ["zenn"],
   "articles": [{ "source": "qiita", "sourceId": "abc", "title": "...", "url": "...", "publishedAt": "..." }],

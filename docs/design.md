@@ -11,20 +11,26 @@ API は `docs/api-design.md`、画面は `docs/ui-design.md` に分ける。各 
                       │  ├ Static Assets: 閲覧画面・管理サイト（React、Vite でビルド） │
                       │  ├ /api/public/*   誰でも                                    │
  オーナー ─ Access ─▶ │  ├ /admin/*, /api/admin/*   Access + JWT 検証                 │
-                      │  └ /api/internal/*  Actions だけ（共有トークン）              │
-                      │ D1: 設定・記事のメタデータ・集計結果                          │
-                      └──────────────┬───────────────────────────▲───────────────────┘
-                     workflow_dispatch│                           │ 設定の取得・結果の登録
-                                      ▼                           │
+                      │  └ /api/internal/*  Actions だけ（GitHub の OIDC）            │
+                      │ D1: 設定・記事のメタデータ・集計結果・解析の依頼              │
+                      └──────────────────────────────────────────▲───────────────────┘
+                                                                  │ 5分ごと: 依頼の確認
+                                                                  │ 依頼があれば: 設定の取得・結果の登録
                       ┌──────────── GitHub Actions: analyze.yml ──┴──┐
+                      │ 0. 依頼を確認（無ければ終わる）              │
                       │ 1. 設定を取得  2. Qiita・Zenn から記事を取得 │
                       │ 3. 本文を抽出  4. Sudachi で解析・集計       │
                       │ 5. 結果を登録                                │
                       └──────────────────────────────────────────────┘
+ GitHub main ── push ──▶ Cloudflare Workers Builds ──▶ D1 のマイグレーション、Worker のデプロイ
 ```
 
 Sudachi は Worker の中では動かさない。辞書が数十 MB あり、Worker のサイズ上限を超えるためである。
 解析は GitHub Actions で行い、ワードクラウドはブラウザが頻度から描く。Worker は設定と頻度を配るだけにする。
+
+運用に API トークンや共有の秘密を使わない（NFR-3）。Worker から GitHub を呼ばず、Actions が 5 分ごとに Worker へ依頼を取りに行く。
+Actions から Worker への認証は GitHub の OIDC トークンで行い、デプロイは GitHub と連携した Workers Builds が行う。
+トークンを置く場所（GitHub Secrets、Worker の secret）が無いので、漏れる・失効する・入れ忘れる、が起きない。
 
 ### 1.1 ディレクトリ
 
@@ -65,7 +71,7 @@ docs/                要件定義書と設計書
 | `user_dictionary`      | `surface`、`reading`、`normalized_form`、`pos`（`proper`・`common`）、`created_at` | ユーザー辞書                 |
 | `articles`             | `id`、`source`（`qiita`・`zenn`）、`source_id`、`title`、`url`、`published_at` | 記事のメタデータ。本文は保存しない |
 | `clouds`               | `unit_type`、`unit_key`、`label`、`article_count`、`total_tokens`、`distinct_tokens`、`words`（JSON）、`analyzed_at` | 単位ごとの集計結果 |
-| `analysis_runs`        | `id`、`reason`（`schedule`・`manual`・`settings`）、`requested_at`、`github_run_id` | 起動の記録 |
+| `analysis_runs`        | `id`、`reason`（`schedule`・`manual`・`settings`）、`status`（`queued`・`in_progress`・`success`・`failure`）、`requested_at`、`started_at`、`finished_at`、`github_run_url` | 解析の依頼と実行の記録 |
 
 `included_pos` の初期値は マイグレーションで 名詞・動詞・形容詞・形状詞 の 4 行を入れる。
 
@@ -148,15 +154,19 @@ HTML から次の要素を取り除いてから、文字列を取り出す。要
 
 ### 4.5 起動
 
-`analyze.yml` は次の 3 つで起動する。`concurrency` を 1 つのグループにし、後から起動したものが先のものを取り消す（FR-28）。
+Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: cron: "*/5 * * * *"`）と手動（`workflow_dispatch`）で起動し、
+最初に `POST /api/internal/analysis-runs/claim` で「いま解析するか」を Worker に尋ねる。Worker は次のどちらかなら依頼を 1 つ渡す。
 
-| きっかけ           | 方法                                                                          |
-| ------------------ | ----------------------------------------------------------------------------- |
-| 毎朝 6:00 JST      | `schedule: cron: "0 21 * * *"`                                                |
-| 今すぐ更新・設定の保存 | Worker が GitHub の API で `workflow_dispatch` を呼ぶ。入力 `reason` を渡す |
-| 手動               | GitHub の画面から `workflow_dispatch`                                         |
+| きっかけ               | Worker の判断                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| 今すぐ更新・設定の保存 | 管理用 API が `analysis_runs` に `queued` の依頼を入れている                                    |
+| 毎朝 6:00 JST          | 今日の 6:00 JST 以降に `schedule` の解析がまだ無い（Worker が `reason: schedule` の依頼を作って渡す） |
 
-Worker が使う GitHub のトークンは、このリポジトリだけに `Actions: Read and write` を持つ fine-grained PAT とし、Worker の secret に置く。
+- 渡すときに、その時点の `queued` の依頼をすべて `in_progress` にまとめる。解析中に来た依頼は `queued` のまま残り、次の確認で拾われる（FR-28）。
+- `in_progress` の依頼が 30 分を超えて終わっていなければ、失敗として扱い、新しい依頼を渡せるようにする（ランナーが途中で消えた場合）。
+- 依頼が無ければ、ワークフローは解析の手順を飛ばして数秒で終わる。公開リポジトリなので Actions の時間は無料である。
+- `concurrency` を 1 つのグループにし、`cancel-in-progress: false` とする。実行中の解析を取り消さない。
+- GitHub の `schedule` は混雑すると数分遅れる。そのため依頼から反映までの目標は 20 分とする（FR-29）。
 
 ## 5. ワードクラウドの描画
 
@@ -164,6 +174,7 @@ Worker が使う GitHub のトークンは、このリポジトリだけに `Act
   同じ語と頻度、同じ上限なら、毎回同じ画像になる（試作で、2 回描いた PNG が一致することを確かめた）。
 - 文字の大きさは、頻度を最小から最大の間で 0〜1 にし、平方根をとって 14px〜120px に割り当てる。
 - 色は colormap `cool`。順位 `r`（0 始まり）、語数 `n` に対し `t = r / max(n - 1, 1)`、色は `rgb(255t, 255(1 - t), 255)`。
+  画面の基調色（サクラピンク）とは別に、語の色はこの規則で決める。
 - 背景は `#0b1020`（濃紺）。`cool` の色はどれも明るく、白い背景では水色が読みにくいためである。
 - フォントは Noto Sans JP（太字）。読み込みが終わってから描く。
 - PNG は `canvas.toBlob` で作り、ファイル名は `wordcloud-<unit_type>-<unit_key>-<語数>.png` とする（`:` は `-` に置き換える）。
@@ -174,7 +185,7 @@ Worker が使う GitHub のトークンは、このリポジトリだけに `Act
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | 管理サイト     | Cloudflare Access のアプリケーションで `/admin*` と `/api/admin/*` を保護し、許可はオーナーのメールアドレス 1 つ |
 | 管理用 API     | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵と AUD で検証する。失敗は 403               |
-| 内部 API       | `Authorization: Bearer <ANALYSIS_INGEST_TOKEN>` を定数時間で比較する。失敗は 401                          |
+| 内部 API       | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`job_workflow_ref` が `main` の `analyze.yml` であることをすべて確かめる。失敗は 401 |
 | プレビュー URL | `wrangler.jsonc` で `preview_urls: false`、`workers_dev: true` を明示する                                 |
 | 設定値         | 本番に渡してはならない値を `wrangler.jsonc` の既定環境に置かない。開発用は `.dev.vars`（ADR-0075）        |
 | 入力           | 管理用 API の入力は zod で検証する。語は 1〜50 文字、前後の空白を除き、NFKC で正規化する                  |
@@ -186,8 +197,7 @@ Worker が使う GitHub のトークンは、このリポジトリだけに `Act
 | ワークフロー             | きっかけ                    | 内容                                                         |
 | ------------------------ | --------------------------- | ------------------------------------------------------------ |
 | `ci-pull-request.yml`    | `pull_request`（path filter なし） | 下表の検査をすべて行う。必須チェックはこのワークフローのジョブだけ（ADR-0042） |
-| `deploy.yml`             | `main` への push            | D1 のマイグレーションを適用し、`wrangler deploy`             |
-| `analyze.yml`            | 毎朝・`workflow_dispatch`   | 解析（4.5）                                                  |
+| `analyze.yml`            | 5 分ごと・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
 | `mutation-weekly.yml`    | 毎週月曜 4:00 JST・手動     | Stryker と mutmut の全体実行。80% 未満なら Issue を立てる     |
 
 ### 7.2 PR の検査
@@ -219,10 +229,20 @@ ADR-0004 に従う。
 
 ## 8. デプロイ
 
-- `main` へのマージで `deploy.yml` が動き、`wrangler d1 migrations apply --remote` の後に `wrangler deploy` を行う。
-- Cloudflare の API トークン（Workers Scripts: Edit、D1: Edit）とアカウント ID は GitHub Secrets に置く。
-- Worker の secret（`ANALYSIS_INGEST_TOKEN`、`GITHUB_DISPATCH_TOKEN`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`）はオーナーが `wrangler secret put` で登録する。
-- Access のアプリケーションと D1 のデータベースの作成は、オーナーの作業である。
+- Cloudflare の Workers Builds をこのリポジトリと連携し、`main` への push でビルドとデプロイを Cloudflare 側で行う。
+  GitHub Actions にデプロイのジョブを置かないので、Cloudflare の API トークンを GitHub に置かない。
+  - ルートディレクトリ: `web/`
+  - ビルドコマンド: `bun install --frozen-lockfile && bun run build`
+  - デプロイコマンド: `bunx wrangler d1 migrations apply DB --remote && bunx wrangler deploy`
+  - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
+- `wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
+  Worker の secret は使わない。
+- Workers Builds の連携と Access のアプリケーションの作成は、Cloudflare のダッシュボードで行う（#10）。
+
+## 8.1 Workers Builds の確認事項
+
+Workers Builds が自動で作るビルド用のトークンに D1 の編集権限があるかは、まだ確かめていない。デプロイの Issue で確かめ、
+無ければマイグレーションをデプロイの前に別の方法で適用する（その方法は、トークンを増やさないものに限る）。
 
 ## 9. 未決事項と確かめること
 
@@ -231,4 +251,5 @@ ADR-0004 に従う。
 | SudachiDict V1 のユーザー辞書 CSV の列   | 解析の Issue で確かめ、テストのフィクスチャに残す |
 | Qiita・Zenn の HTML のセレクタ           | 取得と抽出の Issue で確かめる                   |
 | mutmut を変更したモジュールに絞る方法    | 開発基盤の Issue で確かめる                     |
-| YouTube Data API の 1 日のアップロード上限 | AI 設定（定期実行）の側で確かめる。上限に当たった日は PR に理由を書いて進める |
+| Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1）          |
+| GitHub の `schedule` の遅れ              | 解析ワークフローの Issue で実測し、20 分の目標に収まらなければ Issue を立てる |

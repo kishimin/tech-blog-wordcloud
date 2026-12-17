@@ -24,8 +24,11 @@
 
 - **管理サイトと管理用 API は本人だけが使える。** Cloudflare Access で保護し、Worker 自身も Access の JWT を検証する。
   JWT を検証しない管理用の経路、検証を無効にする設定、Access の外に出るプレビュー URL を作らない。
-- **秘密情報をリポジトリとログに出さない。** Cloudflare・GitHub・Google のトークン、Access の AUD、Webhook の URL、
-  オーナーのメールアドレスは GitHub Secrets と Worker の secret にだけ置く。
+- **トークンを持たない構成を保つ。** デプロイは Workers Builds、Actions から Worker への認証は GitHub の OIDC、
+  管理サイトは Access で行い、API トークンや共有の秘密を GitHub Secrets・Worker の secret に置く設計を持ち込まない。
+  必要になったら、先に Issue で理由を残してオーナーの承認を得る。
+- **秘密情報をリポジトリとログに出さない。** Webhook の URL、OIDC・Access の JWT の中身、オーナーのメールアドレスを
+  コード・ログ・Issue・PR に書かない。アカウント ID・D1 の ID・Access の AUD は識別子であり、設定ファイルに書いてよい。
 - **CI を弱めない。** 整形・Lint・型・テスト・カバレッジ 80%・ミューテーションスコア 80%・ワークフロー検査・秘密情報検査の
   どれも、閾値を下げる、対象から外す、`continue-on-error` にする、抑制コメントで黙らせる変更をしない。
   例外が要るときは Issue で理由を残し、オーナーの承認を得る。
@@ -75,5 +78,5 @@
 - 見た目の正は Figma のファイルである（`docs/ui-design.md` 0 章）。画面を実装するときは、そのノードを Figma の
   `get_design_context` で読み、Figma の変数と同じ名前のトークンで書く。デザインを変えるときは、先に Figma を変える。
 - デザイン・見た目は値を読んで比べるテストにしない。VRT・手動確認・Storybook で確かめる。
-- 画面を変えた PR では、スクリーンショットを Discord へ送り、E2E の録画を YouTube に公開でアップロードして URL を PR と Discord に書く。
+- 画面を変えた PR では、スクリーンショットと E2E の録画を Discord へ添付して送る（リンクを知れば誰でも見られる場所には上げない）。
   録画とスクリーンショットに映すのはテスト用のダミーデータだけにする。
