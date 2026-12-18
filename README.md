@@ -29,7 +29,7 @@ Fetch the owner's Qiita and Zenn articles, count their words with Sudachi, and s
 
 The repository holds the analysis (`analysis/`, Python) and the Worker and screens (`web/`, TypeScript).
 Only the development foundation exists so far: the checks that every pull request has to pass.
-The design is in `docs/design.md` (section 7 describes the checks) on the documentation branch.
+The requirements are in `docs/requirements.md` and the design is in `docs/design.md` (section 7 describes the checks).
 
 Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are the required checks of `main`.
 

@@ -1,0 +1,338 @@
+# 設計書
+
+要件は `docs/requirements.md` にある。この文書は、要件を満たすための構成・データ・処理・品質の契約を定める。
+API は `docs/api-design.md`、画面は `docs/ui-design.md` に分ける。各 Issue の受け入れ条件はこれらと矛盾してはならない。
+
+## 1. 全体構成
+
+```text
+                      ┌───────────────────────── Cloudflare ─────────────────────────┐
+ 閲覧者 ── HTTPS ───▶ │ Worker（Hono）                                               │
+                      │  ├ Static Assets: 閲覧画面・管理サイト（React、Vite でビルド） │
+                      │  ├ /api/public/*   誰でも                                    │
+ オーナー ─ Access ─▶ │  ├ /admin/*, /api/admin/*   Access + JWT 検証                 │
+                      │  └ /api/internal/*  Actions だけ（GitHub の OIDC）            │
+                      │ D1: 設定・記事のメタデータ・集計結果・解析の依頼              │
+                      └──────────────────────────────────────────▲───────────────────┘
+                                                                  │ 5分ごと: 依頼の確認
+                                                                  │ 依頼があれば: 設定の取得・結果の登録
+                      ┌──────────── GitHub Actions: analyze.yml ──┴──┐
+                      │ 0. 依頼を確認（無ければ終わる）              │
+                      │ 1. 設定を取得  2. Qiita・Zenn から記事を取得 │
+                      │ 3. 本文を抽出  4. Sudachi で解析・集計       │
+                      │ 5. 結果を登録                                │
+                      └──────────────────────────────────────────────┘
+ GitHub main ── push ──▶ Cloudflare Workers Builds ──▶ D1 のマイグレーション、Worker のデプロイ
+```
+
+Sudachi は Worker の中では動かさない。辞書が数十 MB あり、Worker のサイズ上限を超えるためである。
+解析は GitHub Actions で行い、ワードクラウドはブラウザが頻度から描く。Worker は設定と頻度を配るだけにする。
+
+運用に API トークンや共有の秘密を使わない（NFR-3）。Worker から GitHub を呼ばず、Actions が 5 分ごとに Worker へ依頼を取りに行く。
+Actions から Worker への認証は GitHub の OIDC トークンで行い、デプロイは GitHub と連携した Workers Builds が行う。
+トークンを置く場所（GitHub Secrets、Worker の secret）が無いので、漏れる・失効する・入れ忘れる、が起きない。
+
+### 1.1 ディレクトリ
+
+```text
+analysis/            Python。記事の取得、本文の抽出、Sudachi の解析、集計、結果の登録
+  src/tech_blog_wordcloud/
+  tests/             small・medium
+web/                 TypeScript。Bun のワークスペース
+  worker/            Hono の Worker。API と Static Assets の配信
+  app/               React。閲覧画面と管理サイト（Vite でビルドし、Static Assets にする）
+  migrations/        D1 のマイグレーション（SQL）
+acceptance/          Acceptance Test（Playwright と pytest）。確定後は編集しない
+docs/                要件定義書と設計書
+.github/workflows/   CI・解析・ミューテーション
+```
+
+## 2. 技術スタック
+
+| 領域 | 技術 |
+| --- | --- |
+| 解析 | Python 3.13、uv、SudachiPy 0.7 系、SudachiDict-core（V1 形式）、httpx、selectolax（HTML） |
+| Worker | TypeScript、Hono、Cloudflare Workers、D1、Bun（パッケージ管理とスクリプト） |
+| 画面 | React、Vite、wordcloud2.js、Noto Sans JP（Web フォント） |
+| テスト | pytest、Vitest（`@cloudflare/vitest-pool-workers` を含む）、Playwright、axe |
+| ミューテーション | StrykerJS（Vitest ランナー）、mutmut（Python） |
+
+ライブラリの版は lockfile（`uv.lock`、`bun.lock`）で固定し、CI は lockfile を変えずに入れる（`uv sync --locked`、`bun install --frozen-lockfile`）。
+
+## 3. データ
+
+### 3.1 D1 のテーブル
+
+| テーブル | 主な列 | 内容 |
+| --- | --- | --- |
+| `settings` | `qiita_user_id`、`zenn_username`、`updated_at` | 1 行だけ |
+| `included_pos` | `pos` | 数える品詞の大分類 |
+| `excluded_words` | `word`、`created_at` | 除外語（正規化形） |
+| `user_dictionary` | `surface`、`reading`、`normalized_form`、`pos`（`proper`・`common`）、`created_at` | ユーザー辞書 |
+| `articles` | `id`、`source`（`qiita`・`zenn`）、`source_id`、`title`、`url`、`published_at` | 記事のメタデータ。本文は保存しない |
+| `clouds` | `unit_type`、`unit_key`、`label`、`article_count`、`total_tokens`、`distinct_tokens`、`words`（JSON）、`analyzed_at` | 単位ごとの集計結果 |
+| `analysis_runs` | `id`、`reason`（`schedule`・`manual`・`settings`）、`status`（`queued`・`in_progress`・`success`・`failure`）、`requested_at`、`started_at`、`finished_at`、`github_run_url` | 解析の依頼と実行の記録 |
+
+`included_pos` の初期値は マイグレーションで 名詞・動詞・形容詞・形状詞 の 4 行を入れる。
+
+本番の D1 は作成済みである（2026-12-17、リージョン APAC）。ID は秘密情報ではないので `wrangler.jsonc` に書く。
+
+| 項目 | 値 |
+| --- | --- |
+| `database_name` | `tech-blog-wordcloud` |
+| `database_id` | `046bf05c-7c82-4832-913c-d58eafc12023` |
+| `binding` | `DB` |
+
+### 3.2 単位の識別子
+
+| 種類 | `unit_type` | `unit_key` | 表示名の例 |
+| --- | --- | --- | --- |
+| 全記事 | `all` | `all` | 全記事 |
+| 媒体 | `source` | `qiita`・`zenn` | Qiita |
+| 年 | `year` | `2025` など | 2025年 |
+| 記事 | `article` | `qiita:<id>`・`zenn:<slug>` | 記事のタイトル |
+
+記事が 1 件も無い媒体と年の単位は作らない。年は、記事の公開日時を日本時間に換算してから取る（UTC で 12 月 31 日 15:00 以降の記事は翌年に入る）。
+
+`words` は `[["語", 頻度], ...]` の配列で、頻度の降順、同じ頻度なら語の Unicode のコードポイント順に並べ、上位 300 語までにする。
+
+### 3.3 結果の置き換え
+
+解析の結果は、1 回の登録で `articles` と `clouds` をまとめて置き換える（D1 の batch で 1 つのトランザクションにする）。
+途中で失敗したときは前回の結果が残る。取得に失敗した媒体があれば、その媒体の記事と、その媒体の記事だけから成る単位（その媒体、その記事、その媒体の記事しか無い年）は前回のものを残す（FR-4）。
+それ以外の単位（全記事、取得できた媒体の記事がある年など）は、取得できた媒体の記事だけで集計して置き換える（2026-12-19 オーナー決定、#5）。
+その日は失敗した媒体の分が抜け、次に両方の取得が成功すると戻る。
+
+取得しようとした媒体がすべて失敗したときは、結果を登録せず、解析を失敗として終える。
+
+## 4. 解析の処理
+
+### 4.1 取得
+
+アカウントが未設定の媒体には要求を送らない（FR-3）。失敗ではないので `failedSources` に入れず、その媒体の前回の結果は消える。
+両方とも未設定なら、取得・解析・登録をせず、前回の結果を残したまま、依頼を成功として終える。
+
+| 媒体 | 一覧 | 本文 |
+| --- | --- | --- |
+| Qiita | `GET https://qiita.com/api/v2/users/<id>/items?page=<n>&per_page=100` | 一覧の `rendered_body`（HTML） |
+| Zenn | `GET https://zenn.dev/api/articles?username=<name>&order=latest&page=<n>` | `GET https://zenn.dev/api/articles/<slug>` の `article.body_html` |
+
+- Qiita はトークン無しで 1 時間に 60 回まで要求できる（応答ヘッダー `rate-limit` で確認した）。100 件ずつ取るので、記事 300 本でも 3 回で済む。
+  1 ページの件数が 100 件に満たなくなるまでたどる。`private: true` の記事は除く。
+- Zenn の一覧は `next_page` が `null` になるまでたどる。`zenn.dev/api` は公式に公開された API ではないため、
+  応答の形が想定と違うときは Zenn の取得を失敗として扱い、Qiita だけで続ける。
+- どちらも、1 件の要求は応答の最後まで含めて 30 秒で打ち切る。要求の間隔は 1 秒以上空ける。
+  User-Agent にプロジェクト名とリポジトリの URL を入れる。
+- 間隔は要求の開始から次の要求の開始までで測る。時間がかかるのは Zenn の本文で、300 本なら約 5 分である。
+  残りの約 5 分を依存の導入・解析・登録に充て、解析全体を 10 分以内に収める（NFR-6）。
+
+### 4.2 本文の抽出
+
+解析する文章は、記事のタイトルと、本文の HTML から取り出した文章である（FR-5）。タイトルも 4.3 の同じ判定で数える。
+
+HTML から次の要素を取り除いてから、文字列を取り出す。要素ごとに改行で区切り、語が要素をまたいでつながらないようにする。
+
+| 除くもの | Qiita（`rendered_body`） | Zenn（`body_html`） |
+| --- | --- | --- |
+| コードブロック | `pre`、`div.code-frame` | `pre`、`div.code-block-container` |
+| インラインコード | `code` | `code` |
+| 数式 | `.math`、`script[type^="math/"]` | `.katex`、`embed-katex` |
+| 画像 | `img`、`figure` の画像 | `img`、`figure` の画像 |
+| 埋め込み | `iframe`、`.embed-*`、`blockquote.twitter-tweet` | `iframe`、`.embed-block`、`span.embed-block` |
+| URL | テキスト中の `http://`・`https://` で始まる文字列 | 同じ |
+
+セレクタの正確な名前は、創作した記事を各媒体で書いたときの HTML の形に合わせて実装の Issue で確かめ、テストのフィクスチャに残す。
+
+### 4.3 形態素解析
+
+- SudachiPy の分割モード C。システム辞書は SudachiDict-core。
+- ユーザー辞書は、D1 の `user_dictionary` から CSV を作り、SudachiPy のユーザー辞書のビルド機能でバイナリにして読み込む。
+  CSV の列の形は SudachiDict の V1 形式に合わせ、実装の Issue で確かめる。
+- 語の判定:
+  1. 品詞の大分類（`part_of_speech()[0]`）が `included_pos` に含まれる
+  2. 正規化形（`normalized_form()`）が `excluded_words` に含まれない
+  3. 正規化形が空白だけ、記号だけ、数字だけ、ひらがな 1 文字ではない
+- 数えるのは正規化形である。
+
+### 4.4 集計
+
+各記事の語の頻度を数え、単位ごとに足し合わせる。統計は次のとおり。
+
+| 統計 | 定義 |
+| --- | --- |
+| 記事数 | 単位に含まれる記事の数 |
+| 延べ語数 | 4.3 の判定を通った語の延べ数 |
+| 異なり語数 | 4.3 の判定を通った語の種類の数 |
+| 解析した日時 | 結果を登録した日時（UTC で保存し、画面は日本時間で表示） |
+
+### 4.5 起動
+
+Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: cron: "*/5 * * * *"`）と手動（`workflow_dispatch`）で起動し、
+最初に `POST /api/internal/analysis-runs/claim` で「いま解析するか」を Worker に尋ねる。Worker は次のどちらかなら依頼を 1 つ渡す。
+
+| きっかけ | Worker の判断 |
+| --- | --- |
+| 今すぐ更新・設定の保存 | 管理用 API が `analysis_runs` に `queued` の依頼を入れている |
+| 毎朝 6:00 JST | 現在時刻が今日の 6:00 JST 以降で、かつ今日の 6:00 JST 以降に `schedule` の解析がまだ無い。0:00〜6:00 JST の確認では作らない（Worker が `reason: schedule` の依頼を作って渡す） |
+
+- 渡すときに、その時点の `queued` の依頼をすべて `in_progress` にまとめる。解析中に来た依頼は `queued` のまま残り、次の確認で拾われる（FR-28）。
+- `in_progress` の依頼が 30 分を超えて終わっていなければ、失敗として扱い、新しい依頼を渡せるようにする（ランナーが途中で消えた場合）。
+- 依頼が無ければ、ワークフローは解析の手順を飛ばして数秒で終わる。公開リポジトリなので Actions の時間は無料である。
+- `concurrency` を 1 つのグループにし、`cancel-in-progress: false` とする。実行中の解析を取り消さない。
+- GitHub の `schedule` は混雑すると数分遅れる。そのため依頼から反映までの目標は 20 分とする（FR-29）。
+
+## 5. ワードクラウドの描画
+
+- wordcloud2.js で `<canvas>`（1280×720）に描く。回転しない（`rotateRatio: 0`）、配置の候補を混ぜない（`shuffle: false`）。
+  同じ語と頻度、同じ上限なら、毎回同じ画像になる（試作で、2 回描いた PNG が一致することを確かめた）。
+- 文字の大きさは、頻度を最小から最大の間で 0〜1 にし、平方根をとって 14px〜120px に割り当てる。
+  描く語の頻度がすべて同じとき（1 語だけのときを含む）は 0〜1 にできないので、語数 `n` から全語を同じ大きさ
+  `min(120, max(14, sqrt(1280 × 720 / (8n))))` px にする。1 語なら 120px、300 語なら約 20px になる。
+- 色は colormap `cool`。順位 `r`（0 始まり）、語数 `n` に対し `t = r / max(n - 1, 1)`、色は `rgb(255t, 255(1 - t), 255)`。
+  画面の基調色（サクラピンク）とは別に、語の色はこの規則で決める。
+- 背景は `#0b1020`（濃紺）。`cool` の色はどれも明るく、白い背景では水色が読みにくいためである。
+- フォントは Noto Sans JP（太字）。読み込みが終わってから描く。
+- 単語数を変えたときは API を呼ばず、読み込み済みの 300 語から描き直す。300 語までを 1 秒以内に描き直す（NFR-5）。
+- PNG は `canvas.toBlob` で作り、ファイル名は `wordcloud-<unit_type>-<unit_key>-<語数>.png` とする（`:` は `-` に置き換える）。
+
+## 6. セキュリティ
+
+| 対象 | 対策 |
+| --- | --- |
+| 管理サイト | Cloudflare Access のアプリケーションで `/admin*` と `/api/admin/*` を保護し、許可はオーナーのメールアドレス 1 つ |
+| 管理用 API | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵と AUD で検証する。失敗は 403 |
+| 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`workflow_ref = kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main` をすべて確かめる。失敗は 401 |
+| プレビュー URL | `wrangler.jsonc` で `preview_urls: false`、`workers_dev: true` を明示する |
+| 設定値 | 本番に渡してはならない値を `wrangler.jsonc` の既定環境に置かない。開発用は `.dev.vars`（ADR-0075） |
+| 入力 | 管理用 API の入力は zod で検証する。語は 1〜50 文字、前後の空白を除き、NFKC で正規化する |
+
+## 7. 品質と CI
+
+### 7.1 ワークフロー
+
+| ワークフロー | きっかけ | 内容 |
+| --- | --- | --- |
+| `ci-pull-request.yml` | `pull_request`（path filter なし） | 下表の検査をすべて行う。必須チェックはこのワークフローのジョブだけ（ADR-0042） |
+| `analyze.yml` | 5 分ごと・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
+| `mutation-weekly.yml` | 毎週月曜 4:00 JST・手動 | Stryker と mutmut の全体実行。80% 未満なら Issue を立てる |
+
+全体のスコアは、ツールごとに、検出したミュータント（Stryker は killed と timeout、mutmut は killed と timeout）の数を、
+検出したものと生き残ったもの（survived と no coverage）の合計で割った値とする。範囲は、Python は `analysis/src` のすべて、
+TypeScript は `web/**/src` のすべてである。ソースの隣に置いたテスト（`.test.ts(x)`・`.spec.ts(x)`）は、測る対象のコードではないので範囲に含めない。
+
+### 7.2 PR の検査
+
+| 技術 | 整形 | Lint・静的解析 | 型 | テスト・ゲート |
+| --- | --- | --- | --- | --- |
+| Python | `ruff format --check` | `ruff check`（`select = ["ALL"]`、除外は理由付きで設定ファイルに書く） | pyright `strict` | pytest、カバレッジ 80%（行・分岐）、mutmut（変更したモジュール） |
+| TypeScript | Biome（format） | ESLint（typescript-eslint `strictTypeChecked`・`stylisticTypeChecked`、react-hooks、jsx-a11y） | `tsc --noEmit`（`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`） | Vitest、カバレッジ 80%（行・分岐・関数・文）、Stryker（変更したファイル、`break: 80`） |
+| SQL（D1） | ― | ― | ― | マイグレーションを Vitest の D1 に適用して検証 |
+| 画面 | ― | ― | ― | Playwright の E2E と Acceptance Test、axe |
+| Markdown | ― | markdownlint-cli2 | ― | ― |
+| ワークフロー | ― | actionlint、zizmor | ― | action の SHA 固定を検査 |
+| リポジトリ全体 | ― | gitleaks | ― | Acceptance Test の無改変検査（merge base から、ADR-0067・0073） |
+
+- `ci-pull-request.yml` のジョブは `python`、`typescript`、`markdown`、`workflows`、`secrets`、`acceptance-lock`、
+  `mutation-python`、`mutation-typescript` とする。
+- SQL（D1）と画面の行は、対象のコードを置く Issue（SQL は D1 の Issue #3、画面は閲覧画面の Issue #7）で
+  `ci-pull-request.yml` へ加える。開発基盤の Issue（#2）の時点では、検査する対象のコードがまだ無い（2026-12-18 オーナー承認）。
+- カバレッジの閾値は `pull_request` でだけ強制する（ADR-0065）。集計の単位は、Python は `analysis/src` 全体、
+  TypeScript は `web/**/src` 全体である。Python の coverage.py は文の実行を行として数え、関数の指標を持たないので、行と分岐で判定する。
+- 抑制コメント（`# noqa`、`eslint-disable`、`@ts-expect-error`、`# pyright: ignore`）は、理由を同じ行に書いたものだけを許し、Lint で検査する。
+  理由は、マーカー（と対象の規則名）の後ろに ` -- ` で区切って書く、空白だけではない文字列である（例: `# noqa: E501 -- 長い URL`）。
+  ESLint の指令の説明と同じ形で、ruff と pyright もこの形の抑制を認める。
+  同じ検査を黙らせる別の書き方（`# ruff: noqa`・`# ruff: disable`・`# ruff: ignore`、`# type: ignore`、`# pyright: strict` 以外の
+  `# pyright:` の設定）にも、同じ形の理由を求める。理由の無い抑制の抜け道になるためである。
+- 検査をその場で外す `gitleaks:allow` は無視し、`.github` の中の `zizmor: ignore` は書けば失敗にする。
+- Acceptance Test はジョブを使い捨ての複製の中で再現し、パッケージのレジストリへ接続しない。Bun はキャッシュのフォルダ名に
+  レジストリのホスト名を入れるため、`python` ジョブは AT の前に、導入済みのキャッシュへ別名を付ける。
+- Stryker の PR 実行は、merge base から変更した `web/**/src` のファイルだけを `--mutate` に渡す。対象が無ければ成功とする。
+  `--mutate` は設定ファイルの除外ごと置き換えるので、テストは渡す前に除く。
+- mutmut の PR 実行は、merge base から変更した `analysis/src` のファイルのミューテーションスコアが 80% 未満なら失敗とし、
+  対象が無ければ成功とする。変更したファイルにミュータントが1つも無いとき（コードの無いモジュールなど）も成功とする。
+  `mutmut run` はミュータントの名前のパターンを受け取るので、変更したファイルのモジュール名を渡して絞る。
+
+### 7.3 テストのサイズ
+
+ADR-0004 に従う。
+
+| サイズ | 範囲 | 例 |
+| --- | --- | --- |
+| small | 1 プロセス、I/O なし | 本文の抽出、語の判定、集計、色と大きさの計算 |
+| medium | ローカルの依存（Sudachi の辞書、Miniflare の D1、スタブの HTTP） | Sudachi の解析、Worker の API、取得のリトライ |
+| large | ブラウザ（Playwright） | 閲覧画面と管理サイトの E2E、Acceptance Test |
+
+## 8. デプロイ
+
+- Cloudflare の Workers Builds をこのリポジトリと連携し、`main` への push でビルドとデプロイを Cloudflare 側で行う。
+  GitHub Actions にデプロイのジョブを置かないので、Cloudflare の API トークンを GitHub に置かない。
+  - ルートディレクトリ: `web/`
+  - ビルドコマンド: `bun install --frozen-lockfile && bun run build`
+  - デプロイコマンド: `bunx wrangler d1 migrations apply DB --remote && bunx wrangler deploy`
+  - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
+- `wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
+  Worker の secret は使わない。
+
+Cloudflare 側は次のとおり作成済みである（2026-12-17）。
+
+| 項目 | 値 |
+| --- | --- |
+| 本番の URL | `https://tech-blog-wordcloud.kishimin.workers.dev` |
+| Access のアプリケーション | `tech-blog-wordcloud`（セルフホスト型、宛先 `/admin` と `/api/admin`） |
+| Access のポリシー | `tech-blog-wordcloud owner only`（Allow、オーナーのメールアドレス 1 つ） |
+| `ACCESS_TEAM_DOMAIN` | `https://misty-hall-1743.cloudflareaccess.com` |
+| `ACCESS_AUD` | `6f188fb46308d295ab538e32ad868b27e5eb03e376a9a7b1d2391239c29bc499` |
+
+Access の宛先がパスの配下（`/admin/...`、`/api/admin/...`）まで含むかは、まだ確かめていない。管理サイトの Issue（#8）で
+デプロイ後に確かめ、含まなければ宛先に配下のパターンを足す。いずれにしても Worker 自身の JWT 検証（6 章）が、
+Access の設定に漏れがあった場合の二重の守りになる。
+
+- Workers Builds の連携と Access のアプリケーションの作成は、Cloudflare のダッシュボードで行う（#10）。
+
+## 8.1 Workers Builds の確認事項
+
+Workers Builds が自動で作るビルド用のトークンに D1 の編集権限があるかは、まだ確かめていない。デプロイの Issue で確かめ、
+無ければマイグレーションをデプロイの前に別の方法で適用する（その方法は、トークンを増やさないものに限る）。
+
+## 9. 未決事項と確かめること
+
+| 事項 | 扱い |
+| --- | --- |
+| 両方のアカウントが未設定、または取得がすべて失敗したときの扱い（3.3・4.1） | 要件に無いため、どちらも前回の結果を残す側に倒した（両方未設定は成功、すべて失敗は失敗として終える）。変えるときはオーナーの指示で要件ごと直す |
+| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 閲覧画面の Issue（#7）と解析ワークフローの Issue（#6）の PR で実測を記録する |
+| SudachiDict V1 のユーザー辞書 CSV の列 | 解析の Issue で確かめ、テストのフィクスチャに残す |
+| Qiita・Zenn の HTML のセレクタ | 取得と抽出の Issue で確かめる |
+| Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
+| Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
+| GitHub の `schedule` の遅れ | 解析ワークフローの Issue で実測し、20 分の目標に収まらなければ Issue を立てる |
+
+## 10. 要件との対応
+
+要件ごとに、それを満たす設計の場所を示す。「設計」はこの文書、「API」は `docs/api-design.md`、「画面」は `docs/ui-design.md` である。
+章を動かすときは、この表も直す。
+
+| 要件 | 定めている場所 |
+| --- | --- |
+| FR-1、FR-2 | 設計 4.1 |
+| FR-3 | 設計 4.1、API の `/api/admin/settings` |
+| FR-4 | 設計 3.3、API の `PUT /api/internal/results`（`failedSources`） |
+| FR-5、FR-6 | 設計 4.2 |
+| FR-7、FR-8、FR-9、FR-10、FR-11 | 設計 4.3 |
+| FR-12 | 設計 3.2・4.4 |
+| FR-13 | 設計 3.1（`clouds`）・4.4 |
+| FR-14、FR-15、FR-16 | 画面 2 章、公開 API |
+| FR-17 | 設計 5 章、画面 2 章 |
+| FR-18、FR-19 | 画面 2 章 |
+| FR-20、FR-21、FR-22、FR-23 | 画面 3 章、管理用 API |
+| FR-24 | 管理用 API（変更と依頼を同じ batch で入れる）、画面 3 章 |
+| FR-25、FR-26 | 画面 3 章、API の `/api/admin/analysis` |
+| FR-27、FR-28、FR-29 | 設計 4.5 |
+| NFR-1、NFR-2 | 設計 6 章 |
+| NFR-3 | 設計 1・6・8 章 |
+| NFR-4 | 設計 6 章 |
+| NFR-5 | 設計 5 章 |
+| NFR-6 | 設計 4.1 |
+| NFR-7、NFR-8、NFR-9、NFR-10、NFR-11、NFR-12 | 設計 7 章 |
+| NFR-13 | 設計 1 章・4.5・8 章 |
+| NFR-14 | 設計 8 章 |
+| NFR-15 | 設計 7.2、画面 1・2 章 |
