@@ -50,7 +50,9 @@ jobs:
       # serves only under an alias (see the module).
       - run: uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
       # Last, so that the tools it reproduces have already been installed and used.
-      - run: uv run --project analysis pytest acceptance -p no:cacheprovider
+      # Exit code 5 (nothing collected) is what the test reports when this job is
+      # reproduced inside its own sandbox: it skips itself there.
+      - run: uv run --project analysis pytest acceptance -p no:cacheprovider || [ "$?" -eq 5 ]
 
   typescript:
     runs-on: ubuntu-latest
