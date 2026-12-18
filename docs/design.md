@@ -173,7 +173,7 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 | きっかけ | Worker の判断 |
 | --- | --- |
 | 今すぐ更新・設定の保存 | 管理用 API が `analysis_runs` に `queued` の依頼を入れている |
-| 毎朝 6:00 JST | 今日の 6:00 JST 以降に `schedule` の解析がまだ無い（Worker が `reason: schedule` の依頼を作って渡す） |
+| 毎朝 6:00 JST | 現在時刻が今日の 6:00 JST 以降で、かつ今日の 6:00 JST 以降に `schedule` の解析がまだ無い。0:00〜6:00 JST の確認では作らない（Worker が `reason: schedule` の依頼を作って渡す） |
 
 - 渡すときに、その時点の `queued` の依頼をすべて `in_progress` にまとめる。解析中に来た依頼は `queued` のまま残り、次の確認で拾われる（FR-28）。
 - `in_progress` の依頼が 30 分を超えて終わっていなければ、失敗として扱い、新しい依頼を渡せるようにする（ランナーが途中で消えた場合）。
