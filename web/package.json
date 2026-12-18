@@ -13,7 +13,7 @@
     "test:coverage": "vitest run --coverage --coverage.thresholds.lines=80 --coverage.thresholds.branches=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80",
     "markdown": "markdownlint-cli2 \"../**/*.md\" --config ../.markdownlint-cli2.jsonc",
     "mutation": "stryker run",
-    "mutation:weekly": "stryker run --configFile stryker.weekly.config.json"
+    "mutation:weekly": "stryker run stryker.weekly.config.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

@@ -9,6 +9,7 @@ from tech_blog_wordcloud.ci.command_line import arguments
 from tech_blog_wordcloud.ci.git import run_git
 
 TYPESCRIPT_SUFFIXES = frozenset({".ts", ".tsx"})
+TEST_MARKERS = frozenset({".test", ".spec"})
 
 
 # mutmut names the mutants of a function `x_<name>` and those of a method
@@ -40,13 +41,18 @@ def mutmut_patterns(paths: Iterable[str]) -> list[str]:
 
 
 def stryker_targets(paths: Iterable[str]) -> list[str]:
-    """Return the changed `web/<package>/src` files, relative to `web/`."""
+    """Return the changed `web/<package>/src` files, relative to `web/`.
+
+    Tests beside the sources are left out here, because `--mutate` replaces the
+    exclusions of the Stryker configuration.
+    """
     return [
         "/".join(path.parts[1:])
         for path in map(PurePosixPath, paths)
         if path.parts[0] == "web"
         and path.parts[2:3] == ("src",)
         and path.suffix in TYPESCRIPT_SUFFIXES
+        and TEST_MARKERS.isdisjoint(path.suffixes[-2:-1])
     ]
 
 
