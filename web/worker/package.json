@@ -1,0 +1,10 @@
+{
+  "name": "tech-blog-wordcloud-worker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hono": "5.0.3",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  }
+}

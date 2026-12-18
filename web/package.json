@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "app"
+    "app",
+    "worker"
   ],
   "scripts": {
-    "format:check": "biome format .",
-    "lint": "eslint .",
+    "format:check": "biome format . ../acceptance",
+    "lint": "eslint . && cd .. && web/node_modules/.bin/eslint --config web/eslint.config.mjs acceptance",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.thresholds.lines=80 --coverage.thresholds.branches=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@cloudflare/workers-types": "5.20261216.1",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/js": "9",
     "@stryker-mutator/core": "10.1.1",
@@ -28,7 +30,9 @@
     "eslint": "9",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "7.1.1",
+    "jose": "6.3.1",
     "markdownlint-cli2": "0.24.2",
+    "miniflare": "5.20261216.0",
     "typescript": "6.0",
     "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"

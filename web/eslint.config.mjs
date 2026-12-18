@@ -45,4 +45,11 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // The acceptance tests have no tsconfig.json of their own above them.
+    files: ["acceptance/**/*.ts"],
+    languageOptions: {
+      parserOptions: { projectService: false, project: "./tsconfig.json" },
+    },
+  },
 );
