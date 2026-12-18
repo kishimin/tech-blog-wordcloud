@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.json
+mutants/
+
+# TypeScript
+node_modules/
+coverage/
+reports/
+.stryker-tmp/
+*.tsbuildinfo
+
+# Local environment (ADR-0075: development values live in .dev.vars)
+.dev.vars
+.env
