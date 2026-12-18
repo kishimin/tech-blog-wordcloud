@@ -32,6 +32,8 @@ jobs:
         run: |
           uv run mutmut run
           uv run mutmut export-cicd-stats
+      # The weekly configuration leaves out `break`, so that a low score reaches the next step,
+      # which applies the same 80% gate and opens the Issue.
       - name: Mutate all of web/**/src
         run: bun run --cwd web mutation:weekly
       - name: Report the scores and open an Issue when one is below 80%

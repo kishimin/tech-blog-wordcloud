@@ -9,7 +9,5 @@
       "!bun.lock"
     ]
   },
-  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },
-  "linter": { "enabled": false },
-  "assist": { "enabled": false }
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 }
 }
