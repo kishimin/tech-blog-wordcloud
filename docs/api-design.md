@@ -86,7 +86,7 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 | メソッド | パス | 本文・応答 |
 | --- | --- | --- |
 | GET | `/api/admin/excluded-words` | `{ "words": [{ "word": "こと", "createdAt": "..." }] }`（語の順） |
-| POST | `/api/admin/excluded-words` | `{ "word": "こと" }` → 201。同じ語があれば 409 |
+| POST | `/api/admin/excluded-words` | `{ "word": "こと" }` → 201 と `{ "analysis": { "requested": true } }`。同じ語があれば 409 |
 | DELETE | `/api/admin/excluded-words/:word` | 200 と `{ "analysis": { "requested": true } }`。無ければ 404 |
 
 ### ユーザー辞書
@@ -94,7 +94,7 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 | メソッド | パス | 本文・応答 |
 | --- | --- | --- |
 | GET | `/api/admin/user-dictionary` | `{ "entries": [Entry] }`（表層形の順） |
-| POST | `/api/admin/user-dictionary` | `Entry` → 201。同じ表層形があれば 409 |
+| POST | `/api/admin/user-dictionary` | `Entry` → 201 と `{ "analysis": { "requested": true } }`。同じ表層形があれば 409 |
 | DELETE | `/api/admin/user-dictionary/:surface` | 200 と `{ "analysis": { "requested": true } }`。無ければ 404 |
 
 ```json
@@ -117,6 +117,9 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
   ]
 }
 ```
+
+待機中・実行中の依頼があるときも `POST` は 202 を返す。依頼は `queued` として加わり、次の確認で 1 回の解析にまとめられる（FR-28）。
+画面がボタンを押せなくするのは、二重に押すのを防ぐためである。
 
 `status` は `queued`・`in_progress`・`success`・`failure`。`url` は Actions が報告した実行の URL で、まだ無ければ `null`。
 
@@ -165,6 +168,7 @@ GitHub Actions の `analyze.yml` だけが呼ぶ。`Authorization: Bearer <OIDC 
 }
 ```
 
-- `failedSources` に入った媒体の記事と単位は、前回の結果を残す。それ以外は、本文に含まれないものを消す。
+- `failedSources` に入った媒体の記事と、その媒体の記事だけから成る単位は、前回の結果を残す。それ以外は、本文に含まれないものを消す
+  （`docs/design.md` 3.3）。
 - 本文は 10 MB まで。`words` は単位ごとに 300 語まで。違反は 400 で、何も変えない。
 - 成功は 204。
