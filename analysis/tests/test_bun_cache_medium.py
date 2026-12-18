@@ -69,6 +69,14 @@ def test_a_missing_cache_is_an_error_naming_it(tmp_path: Path) -> None:
         bun_cache.alias_closed_registry(tmp_path / "no-such-cache")
 
 
+def test_a_cache_without_package_folders_is_an_error(tmp_path: Path) -> None:
+    """A changed folder naming scheme would otherwise alias nothing and pass."""
+    (tmp_path / "abcdef.npm").write_text("manifest", encoding="utf-8")
+
+    with pytest.raises(FileNotFoundError, match="no package"):
+        bun_cache.alias_closed_registry(tmp_path)
+
+
 def test_main_aliases_the_cache_named_by_the_option(
     cache: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

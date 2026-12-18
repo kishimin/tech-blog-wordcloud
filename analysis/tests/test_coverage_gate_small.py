@@ -50,7 +50,9 @@ def test_a_combined_figure_above_the_threshold_does_not_hide_a_low_branch_figure
     None
 ):
     """The two figures are not averaged: 100% of lines cannot offset the branches."""
-    assert check_totals(_totals(1000, 1000, 5, 10)) != []
+    assert check_totals(_totals(1000, 1000, 5, 10)) == [
+        "branch coverage 50.0% is below 80%"
+    ]
 
 
 def test_no_statements_count_as_fully_covered() -> None:

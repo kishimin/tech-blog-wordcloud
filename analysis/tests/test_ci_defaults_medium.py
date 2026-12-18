@@ -49,6 +49,7 @@ def test_lock_compares_with_origin_main_in_the_current_directory(
     """With no option the lock judges the checkout against `origin/main`."""
     _commit_file(checkout, "acceptance/test_a.py", "WEAKENED = 1\n")
     monkeypatch.setattr(sys, "argv", ["acceptance_lock"])
+    monkeypatch.delenv("LABELS", raising=False)
 
     assert acceptance_lock.main() == 1
 

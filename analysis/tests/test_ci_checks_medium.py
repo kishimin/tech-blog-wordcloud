@@ -456,3 +456,11 @@ def test_weekly_writes_no_issue_body_when_both_scores_are_healthy(
 
     assert code == 0
     assert not body.exists()
+
+
+def test_suppression_scan_covers_type_stubs(tmp_path: Path) -> None:
+    """A `.pyi` file is Python source for the checkers, so it is scanned."""
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _write(tmp_path, "stubs/lib.pyi", f"VALUE: int  {NOQA}: E501\n")
+
+    assert suppression.main([str(tmp_path)]) == 1

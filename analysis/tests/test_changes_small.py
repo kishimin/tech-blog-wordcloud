@@ -1,5 +1,7 @@
 """Turn the files a pull request changed into the scope of a mutation run."""
 
+from fnmatch import fnmatchcase
+
 from tech_blog_wordcloud.ci.changes import mutmut_patterns, stryker_targets
 
 
@@ -10,11 +12,30 @@ def test_a_module_becomes_a_mutmut_pattern_of_its_mutants() -> None:
     assert mutmut_patterns(paths) == ["tech_blog_wordcloud.ci.suppression.*"]
 
 
-def test_a_package_init_becomes_a_pattern_of_the_package() -> None:
-    """`__init__.py` is the package itself."""
-    paths = ["analysis/src/tech_blog_wordcloud/ci/__init__.py"]
+def test_a_package_init_selects_only_the_functions_of_the_package_itself() -> None:
+    """Mutmut matches names with `fnmatch`, where `*` also spans dots.
 
-    assert mutmut_patterns(paths) == ["tech_blog_wordcloud.ci.*"]
+    The mutants of an `__init__.py` are named after the package, so the pattern
+    must not reach the modules next to it.
+    """
+    [pattern] = mutmut_patterns(["analysis/src/tech_blog_wordcloud/ci/__init__.py"])
+
+    assert fnmatchcase("tech_blog_wordcloud.ci.x_helper__mutmut_1", pattern)
+    assert fnmatchcase(
+        "tech_blog_wordcloud.ci.x\u01c1Klass\u01c1run__mutmut_2", pattern
+    )
+    assert not fnmatchcase(
+        "tech_blog_wordcloud.ci.suppression.x_main__mutmut_1", pattern
+    )
+    assert not fnmatchcase("tech_blog_wordcloud.x_helper__mutmut_1", pattern)
+
+
+def test_the_root_package_init_does_not_reach_its_subpackages() -> None:
+    """A change to the top `__init__.py` leaves the modules below it alone."""
+    [pattern] = mutmut_patterns(["analysis/src/tech_blog_wordcloud/__init__.py"])
+
+    assert fnmatchcase("tech_blog_wordcloud.x_helper__mutmut_1", pattern)
+    assert not fnmatchcase("tech_blog_wordcloud.ci.x_helper__mutmut_1", pattern)
 
 
 def test_the_source_root_init_names_no_module() -> None:

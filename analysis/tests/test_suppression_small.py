@@ -6,6 +6,11 @@ from tech_blog_wordcloud.ci.suppression import Violation, find_unreasoned
 
 NOQA = "# no" + "qa"
 PYRIGHT_IGNORE = "# pyright" + ": ignore"
+RUFF_NOQA = "# ruff" + ": noqa"
+RUFF_DISABLE = "# ruff" + ": disable"
+RUFF_IGNORE = "# ruff" + ": ignore"
+TYPE_IGNORE = "# type" + ": ignore"
+PYRIGHT_SETTING = "# pyright" + ": reportAssignmentType=false"
 
 
 def test_noqa_with_a_reason_is_allowed() -> None:
@@ -137,3 +142,53 @@ def test_a_violation_names_its_marker(marker: str) -> None:
     source = f"VALUE = 1  {comment}\n"
 
     assert [violation.marker for violation in find_unreasoned(source)] == [marker]
+
+
+def test_a_reason_may_mention_an_issue_number() -> None:
+    """A `#` inside the reason does not end it."""
+    source = f"VALUE = 1  {NOQA}: E501 -- #12 workaround\n"
+
+    assert find_unreasoned(source) == []
+
+
+def test_a_marker_before_another_is_still_reported_without_its_own_reason() -> None:
+    """The reason of the later marker does not belong to the earlier one."""
+    source = f"VALUE = 1  {NOQA}: E501 {PYRIGHT_IGNORE}[x] -- reason\n"
+
+    assert find_unreasoned(source) == [Violation(line=1, marker="noqa")]
+
+
+@pytest.mark.parametrize(
+    ("comment", "marker"),
+    [
+        (f"{RUFF_NOQA}: F401", "ruff: noqa"),
+        (f"{RUFF_DISABLE}[F401]", "ruff: disable"),
+        (f"{RUFF_IGNORE}[F401]", "ruff: ignore"),
+        (f"{TYPE_IGNORE}[assignment]", "type: ignore"),
+        (PYRIGHT_SETTING, "pyright: setting"),
+        ("# pyright: basic", "pyright: setting"),
+        ("# pyright: strict, reportAssignmentType=false", "pyright: setting"),
+    ],
+)
+def test_other_ways_to_silence_a_checker_need_a_reason_too(
+    comment: str, marker: str
+) -> None:
+    """File-wide and type-checker suppressions are held to the same rule."""
+    source = f"VALUE = 1  {comment}\n"
+
+    assert find_unreasoned(source) == [Violation(line=1, marker=marker)]
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        f"{RUFF_NOQA}: F401 -- re-exported",
+        f"{RUFF_DISABLE}[F401] -- re-exported",
+        f"{RUFF_IGNORE}[F401] -- re-exported",
+        f"{TYPE_IGNORE}[assignment] -- stub is wrong",
+        f"{PYRIGHT_SETTING} -- generated code",
+    ],
+)
+def test_other_ways_to_silence_a_checker_pass_with_a_reason(comment: str) -> None:
+    """A reason after ` -- ` is enough for every suppression."""
+    assert find_unreasoned(f"VALUE = 1  {comment}\n") == []

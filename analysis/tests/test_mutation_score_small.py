@@ -47,9 +47,37 @@ def test_mutmut_ignores_mutants_that_were_not_selected() -> None:
     assert mutmut_score(stats) == pytest.approx(100.0)
 
 
-def test_mutmut_without_a_count_reads_it_as_zero() -> None:
-    """A statistic that mutmut leaves out counts as zero."""
-    assert mutmut_score({"killed": 1, "survived": 1}) == pytest.approx(50.0)
+@pytest.mark.parametrize("missing", ["killed", "survived", "no_tests", "timeout"])
+def test_mutmut_statistics_without_a_count_are_an_error(missing: str) -> None:
+    """A renamed or absent count must not read as zero and pass the gate."""
+    stats = {"killed": 1, "survived": 1, "no_tests": 0, "timeout": 0, "total": 2}
+    del stats[missing]
+
+    with pytest.raises(ValueError, match=missing):
+        mutmut_score(stats)
+
+
+def test_mutmut_with_mutants_but_no_verdict_is_an_error() -> None:
+    """Mutants that all crashed or were never judged are not a perfect score."""
+    stats = {
+        "killed": 0,
+        "survived": 0,
+        "no_tests": 0,
+        "timeout": 0,
+        "suspicious": 9,
+        "segfault": 3,
+        "total": 12,
+    }
+
+    with pytest.raises(ValueError, match="no mutant"):
+        mutmut_score(stats)
+
+
+def test_mutmut_without_any_mutant_is_complete() -> None:
+    """A run that created no mutant has nothing left undetected."""
+    stats = {"killed": 0, "survived": 0, "no_tests": 0, "timeout": 0, "total": 0}
+
+    assert mutmut_score(stats) == pytest.approx(100.0)
 
 
 def _report(*statuses: str) -> dict[str, object]:
@@ -85,4 +113,9 @@ def test_stryker_ignores_mutants_that_cannot_be_judged() -> None:
 def test_stryker_report_without_files_is_complete() -> None:
     """A report with no mutants scores 100%."""
     assert stryker_score({"files": {}}) == pytest.approx(100.0)
-    assert stryker_score({}) == pytest.approx(100.0)
+
+
+def test_stryker_report_without_the_files_key_is_an_error() -> None:
+    """A report in another shape must not read as a perfect score."""
+    with pytest.raises(ValueError, match="files"):
+        stryker_score({})
