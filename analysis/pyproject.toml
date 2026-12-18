@@ -1,0 +1,91 @@
+[project]
+name = "tech-blog-wordcloud-analysis"
+version = "0.1.0"
+description = "Fetches the owner's Qiita and Zenn articles and counts their words with Sudachi."
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "coverage>=7.6",
+    "mutmut>=3.2",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    # The acceptance test (acceptance/) reads workflow files with PyYAML.
+    "pyyaml>=6.0",
+    "ruff>=0.8",
+    "types-pyyaml>=6.0",
+    "zizmor>=1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tech_blog_wordcloud"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D203",  # contradicts D211, which is the style kept
+    "D213",  # contradicts D212, which is the style kept
+    "COM812",  # conflicts with the formatter's own output
+    "ISC001",  # conflicts with the formatter's own output
+    "CPY001",  # the licence is the LICENSE file at the repository root, not a header
+]
+
+[tool.ruff.lint.isort]
+# Ruff is run from the repository root with this file as `--config`, where `src` would
+# not find the package, so the first-party names are listed.
+known-first-party = ["tech_blog_wordcloud", "acceptance"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest tests state their expectations with plain `assert`, against literal values
+# (exit codes, counts) that a named constant would only hide. The pattern matches them
+# wherever ruff is started from.
+"**/tests/**" = ["S101", "PLR2004"]
+# The acceptance tests are pytest tests as well; the pattern matches them wherever
+# ruff is started from.
+"**/acceptance/**" = ["S101"]
+
+[tool.pyright]
+include = ["src", "tests", "../acceptance"]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"
+
+[[tool.pyright.executionEnvironments]]
+# The acceptance tests import each other as `acceptance.<module>` from the repository root.
+root = "../acceptance"
+extraPaths = [".."]
+
+[[tool.pyright.executionEnvironments]]
+root = "."
+
+[tool.pytest.ini_options]
+# The size suffix of ADR-0004 is not required to be collected: a test file that
+# lacks it must still run, or its failure would go unnoticed.
+python_files = ["test_*.py", "*_test.py"]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers"]
+
+[tool.coverage.run]
+branch = true
+# Relative to the repository root, where CI and README run pytest.
+source = ["analysis/src"]
+
+[tool.coverage.report]
+show_missing = true
+# Files under `src` that no test imports count as uncovered, also without __init__.py.
+include_namespace_packages = true
+
+[tool.mutmut]
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]

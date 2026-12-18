@@ -1,0 +1,17 @@
+{
+  "config": {
+    // Prose is written one sentence per line, in English and Japanese.
+    "MD013": false,
+    // The README starts with the `<div id="top">` anchor (MD041) that its back-to-top links use (MD033).
+    "MD033": false,
+    "MD041": false
+  },
+  // Installed dependencies and the output of the tools; none of it is committed.
+  "ignores": [
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/mutants/**",
+    "**/reports/**",
+    "**/coverage/**"
+  ]
+}

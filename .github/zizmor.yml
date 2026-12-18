@@ -1,0 +1,6 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Every external action is pinned by a full commit SHA (docs/design.md 7.2).
+        "*": hash-pin
