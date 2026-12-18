@@ -39,7 +39,7 @@ def _commit(repo: Path, message: str) -> None:
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    """A repository whose `main` branch holds one Acceptance Test."""
+    """Create a repository whose `main` branch holds one approved test."""
     _git(tmp_path, "init", "-q", "-b", "main")
     _write(tmp_path, "acceptance/test_a.py", "ORIGINAL = 1\n")
     _write(tmp_path, "analysis/src/tech_blog_wordcloud/old.py", "OLD = 1\n")

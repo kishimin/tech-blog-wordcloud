@@ -39,11 +39,14 @@ ignore = [
     # The formatter's own output conflicts with these two (ruff warns about them).
     "COM812",
     "ISC001",
+    # The licence is the LICENSE file at the repository root, not a header in each file.
+    "CPY001",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# pytest tests state their expectations with plain `assert`.
-"tests/**" = ["S101"]
+# pytest tests state their expectations with plain `assert`, against literal values
+# (exit codes, counts) that a named constant would only hide.
+"tests/**" = ["S101", "PLR2004"]
 
 [tool.pyright]
 include = ["src", "tests"]

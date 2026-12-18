@@ -12,7 +12,7 @@ from tech_blog_wordcloud.ci.mutation_score import (
 
 def test_the_threshold_is_80_percent() -> None:
     """The gate of every mutation run is 80%."""
-    assert THRESHOLD == pytest.approx(80.0)
+    assert pytest.approx(80.0) == THRESHOLD
 
 
 def test_percentage_is_detected_over_all_mutants() -> None:

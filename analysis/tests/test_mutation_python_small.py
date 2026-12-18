@@ -68,7 +68,9 @@ def test_a_score_of_80_percent_passes() -> None:
     )
 
     assert code == 0
-    assert messages == ["Python mutation score of the changed modules: 80.0% (gate: 80%)"]
+    assert messages == [
+        "Python mutation score of the changed modules: 80.0% (gate: 80%)"
+    ]
 
 
 def test_a_score_below_80_percent_fails() -> None:
@@ -83,7 +85,7 @@ def test_a_score_below_80_percent_fails() -> None:
 
 
 def test_modules_without_mutants_pass() -> None:
-    """mutmut refuses a filter that matches nothing; that is not a failure."""
+    """Mutmut refuses a filter that matches nothing; that is not a failure."""
     runner = _Recorder(Completed(1, f"AssertionError: {NOTHING_MATCHES}\n"))
     messages: list[str] = []
 

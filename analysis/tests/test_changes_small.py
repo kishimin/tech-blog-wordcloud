@@ -1,6 +1,6 @@
 """Turn the files a pull request changed into the scope of a mutation run."""
 
-from tech_blog_wordcloud.ci.changes import stryker_targets, mutmut_patterns
+from tech_blog_wordcloud.ci.changes import mutmut_patterns, stryker_targets
 
 
 def test_a_module_becomes_a_mutmut_pattern_of_its_mutants() -> None:
