@@ -199,7 +199,7 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 | --- | --- |
 | 管理サイト | Cloudflare Access のアプリケーションで `/admin*` と `/api/admin/*` を保護し、許可はオーナーのメールアドレス 1 つ |
 | 管理用 API | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵と AUD で検証する。失敗は 403 |
-| 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`job_workflow_ref` が `main` の `analyze.yml` であることをすべて確かめる。失敗は 401 |
+| 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`workflow_ref = kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main` をすべて確かめる。失敗は 401 |
 | プレビュー URL | `wrangler.jsonc` で `preview_urls: false`、`workers_dev: true` を明示する |
 | 設定値 | 本番に渡してはならない値を `wrangler.jsonc` の既定環境に置かない。開発用は `.dev.vars`（ADR-0075） |
 | 入力 | 管理用 API の入力は zod で検証する。語は 1〜50 文字、前後の空白を除き、NFKC で正規化する |
