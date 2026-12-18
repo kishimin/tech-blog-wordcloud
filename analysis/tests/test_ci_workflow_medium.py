@@ -12,7 +12,13 @@ from typing import cast
 import pytest
 import yaml
 
-ROOT = Path(__file__).resolve().parents[2]
+# Not a fixed number of parents: mutmut runs a copy of this file from
+# analysis/mutants/tests, one level deeper than the original.
+ROOT = next(
+    parent
+    for parent in Path(__file__).resolve().parents
+    if (parent / ".github").is_dir()
+)
 WORKFLOWS = ROOT / ".github" / "workflows"
 SANDBOX_MARKER = "TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX"
 # Steps that only prepare a job; every other command is a check README must list.
