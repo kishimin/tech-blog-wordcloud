@@ -1,6 +1,5 @@
 """Bun's cache can serve an install whose registry is the closed loopback port."""
 
-import os
 from pathlib import Path
 
 import pytest
@@ -94,11 +93,13 @@ def test_main_defaults_to_the_cache_in_the_home_directory(
     """Without option and variable the cache is `~/.bun/install/cache`."""
     home = tmp_path / "home"
     (home / ".bun" / "install").mkdir(parents=True)
-    os.replace(cache, home / ".bun" / "install" / "cache")
+    cache.replace(home / ".bun" / "install" / "cache")
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
 
     code = bun_cache.main([], environ={})
 
     assert code == 0
-    assert (home / ".bun" / "install" / "cache" / "vitest@5.1.2@@127.0.0.1@@@1").exists()
+    assert (
+        home / ".bun" / "install" / "cache" / "vitest@5.1.2@@127.0.0.1@@@1"
+    ).exists()

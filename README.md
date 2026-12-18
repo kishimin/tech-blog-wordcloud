@@ -136,8 +136,14 @@ uv run --project analysis ruff check analysis
 uv run --project analysis pyright --project analysis
 uv run --project analysis pytest analysis/tests --cov=tech_blog_wordcloud --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
 uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
+uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
 uv run --project analysis pytest acceptance -p no:cacheprovider
 ```
+
+The acceptance test reproduces the other jobs with every package registry closed, so that nothing is downloaded.
+Bun names its cache folders after the registry host; the `bun_cache` command aliases the folders of the warm cache so that the closed registry finds them.
+Run it after `bun install`, and again after the web dependencies change.
+It creates symbolic links, which Windows allows only in Developer Mode.
 
 `typescript` job:
 

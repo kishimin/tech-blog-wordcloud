@@ -46,6 +46,9 @@ jobs:
       # coverage.py's own gate compares one combined figure; the gate script checks lines and branches apart.
       - run: uv run --project analysis pytest analysis/tests --cov=tech_blog_wordcloud --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
       - run: uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
+      # The acceptance test installs with a closed registry, which Bun's warm cache
+      # serves only under an alias (see the module).
+      - run: uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
       # Last, so that the tools it reproduces have already been installed and used.
       - run: uv run --project analysis pytest acceptance -p no:cacheprovider
 
