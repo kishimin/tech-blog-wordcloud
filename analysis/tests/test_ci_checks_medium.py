@@ -186,6 +186,34 @@ def test_lock_lets_a_labeled_modification_through_and_lists_it(
     assert "acceptance/test_a.py" in summary.read_text(encoding="utf-8")
 
 
+def test_lock_reads_the_labels_from_the_environment(repo: Path) -> None:
+    """The workflow passes the labels in LABELS, so the command line stays fixed."""
+    _write(repo, "acceptance/test_a.py", "APPROVED = 1\n")
+    _commit(repo, "approved rewrite")
+
+    code = acceptance_lock.main(
+        ["--base", "main"],
+        root=repo,
+        environ={"LABELS": "bug,atdd-unlock-approved"},
+    )
+
+    assert code == 0
+
+
+def test_lock_prefers_the_labels_option_to_the_environment(repo: Path) -> None:
+    """An explicit option wins over the environment."""
+    _write(repo, "acceptance/test_a.py", "APPROVED = 1\n")
+    _commit(repo, "approved rewrite")
+
+    code = acceptance_lock.main(
+        ["--base", "main", "--labels", "bug"],
+        root=repo,
+        environ={"LABELS": "atdd-unlock-approved"},
+    )
+
+    assert code == 1
+
+
 def test_lock_fails_a_labeled_deletion(repo: Path) -> None:
     """The label never approves a deletion."""
     _git(repo, "rm", "-q", "acceptance/test_a.py")
