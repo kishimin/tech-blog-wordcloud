@@ -14,6 +14,8 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from tech_blog_wordcloud.ci.command_line import arguments
+
 DEFAULT_SUFFIX = "@@@1"
 CLOSED_REGISTRY_SUFFIX = "@@127.0.0.1@@@1"
 
@@ -53,7 +55,7 @@ def main(
             "BUN_INSTALL_CACHE_DIR", str(Path.home() / ".bun" / "install" / "cache")
         ),
     )
-    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    options = parser.parse_args(arguments(argv))
     cache = Path(options.cache)
     sys.stdout.write(f"Aliased {alias_closed_registry(cache)} packages in {cache}\n")
     return 0

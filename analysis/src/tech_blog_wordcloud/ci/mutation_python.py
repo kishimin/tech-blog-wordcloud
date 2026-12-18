@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 from tech_blog_wordcloud.ci.changes import changed_paths, mutmut_patterns
+from tech_blog_wordcloud.ci.command_line import arguments
 from tech_blog_wordcloud.ci.mutation_score import THRESHOLD, mutmut_score
 
 # mutmut asserts when the patterns select no mutant, e.g. a module without code.
@@ -88,7 +89,7 @@ def main(
     """Gate the modules changed since the merge base with `--base`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="origin/main")
-    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    options = parser.parse_args(arguments(argv))
     repository = Path.cwd() if root is None else root
     analysis = repository / "analysis"
     stats = analysis / "mutants" / "mutmut-cicd-stats.json"

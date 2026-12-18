@@ -5,6 +5,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path, PurePosixPath
 
+from tech_blog_wordcloud.ci.command_line import arguments
 from tech_blog_wordcloud.ci.git import run_git
 
 TYPESCRIPT_SUFFIXES = frozenset({".ts", ".tsx"})
@@ -49,7 +50,7 @@ def main(argv: Sequence[str] | None = None, *, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("target", choices=["stryker"])
     parser.add_argument("--base", default="origin/main")
-    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    options = parser.parse_args(arguments(argv))
     repository = Path.cwd() if root is None else root
     targets = stryker_targets(changed_paths(repository, options.base))
     if targets:

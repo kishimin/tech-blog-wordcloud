@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
+from tech_blog_wordcloud.ci.command_line import arguments
 from tech_blog_wordcloud.ci.mutation_score import (
     THRESHOLD,
     mutmut_score,
@@ -58,7 +59,7 @@ def main(
     parser.add_argument("--mutmut", required=True)
     parser.add_argument("--stryker", required=True)
     parser.add_argument("--issue-body")
-    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    options = parser.parse_args(arguments(argv))
     environment = os.environ if environ is None else environ
 
     scores = {

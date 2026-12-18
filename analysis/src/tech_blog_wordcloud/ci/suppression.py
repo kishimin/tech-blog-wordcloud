@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from tech_blog_wordcloud.ci.command_line import arguments
 from tech_blog_wordcloud.ci.git import run_git
 
 MARKERS = {
@@ -48,8 +49,8 @@ def find_unreasoned(source: str) -> list[Violation]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Scan the Python files of a repository; the first argument is its root."""
-    arguments = sys.argv[1:] if argv is None else argv
-    root = Path(arguments[0]) if arguments else Path.cwd()
+    given = arguments(argv)
+    root = Path(given[0]) if given else Path.cwd()
     listing = run_git(
         root,
         "ls-files",

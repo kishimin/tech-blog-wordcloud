@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from tech_blog_wordcloud.ci.command_line import arguments
 from tech_blog_wordcloud.ci.git import run_git
 
 UNLOCK_LABEL = "atdd-unlock-approved"
@@ -80,7 +81,7 @@ def main(
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--labels", default=environment.get("LABELS", ""))
-    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    options = parser.parse_args(arguments(argv))
     repository = Path.cwd() if root is None else root
 
     merge_base = run_git(repository, "merge-base", options.base, "HEAD").strip()

@@ -10,6 +10,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
+from tech_blog_wordcloud.ci.command_line import arguments
+
 THRESHOLD = 80.0
 
 
@@ -36,10 +38,9 @@ def check_totals(totals: Mapping[str, object]) -> list[str]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Check the JSON report named by the first argument."""
-    arguments = sys.argv[1:] if argv is None else argv
     report = cast(
         "Mapping[str, object]",
-        json.loads(Path(arguments[0]).read_text(encoding="utf-8")),
+        json.loads(Path(arguments(argv)[0]).read_text(encoding="utf-8")),
     )
     failures = check_totals(cast("Mapping[str, object]", report["totals"]))
     for failure in failures:
