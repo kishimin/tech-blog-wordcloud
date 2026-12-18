@@ -18,17 +18,29 @@ def percentage(*, detected: int, undetected: int) -> float:
     return 100.0 if total == 0 else detected / total * 100.0
 
 
+def _count(stats: Mapping[str, int], key: str) -> int:
+    if key not in stats:
+        message = f"the mutmut statistics have no {key!r} count"
+        raise ValueError(message)
+    return stats[key]
+
+
 def mutmut_score(stats: Mapping[str, int]) -> float:
     """Return the score from `mutmut export-cicd-stats`."""
-    return percentage(
-        detected=stats.get("killed", 0) + stats.get("timeout", 0),
-        undetected=stats.get("survived", 0) + stats.get("no_tests", 0),
-    )
+    detected = _count(stats, "killed") + _count(stats, "timeout")
+    undetected = _count(stats, "survived") + _count(stats, "no_tests")
+    if stats.get("total", 0) > 0 and detected + undetected == 0:
+        message = "mutmut created mutants but no mutant was detected or undetected"
+        raise ValueError(message)
+    return percentage(detected=detected, undetected=undetected)
 
 
 def stryker_score(report: Mapping[str, object]) -> float:
     """Return the score from Stryker's JSON report."""
-    files = cast("Mapping[str, Mapping[str, object]]", report.get("files", {}))
+    if "files" not in report:
+        message = "the Stryker report has no 'files' entry"
+        raise ValueError(message)
+    files = cast("Mapping[str, Mapping[str, object]]", report["files"])
     statuses = [
         cast("str", mutant["status"])
         for file in files.values()

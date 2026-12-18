@@ -141,7 +141,10 @@ def test_weekly_takes_its_options_from_the_command_line(
 ) -> None:
     """Both reports are named on the command line, and the environment is real."""
     mutmut = tmp_path / "mutmut.json"
-    mutmut.write_text(json.dumps({"killed": 1}), encoding="utf-8")
+    mutmut.write_text(
+        json.dumps({"killed": 1, "timeout": 0, "survived": 0, "no_tests": 0}),
+        encoding="utf-8",
+    )
     stryker = tmp_path / "stryker.json"
     stryker.write_text(json.dumps({"files": {}}), encoding="utf-8")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)

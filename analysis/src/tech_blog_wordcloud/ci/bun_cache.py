@@ -32,6 +32,9 @@ def alias_closed_registry(cache: Path) -> int:
         for package in scope.glob(f"*{DEFAULT_SUFFIX}")
         if package.is_dir() and not package.name.endswith(CLOSED_REGISTRY_SUFFIX)
     ]
+    if not packages:
+        message = f"the Bun cache {cache} has no package folder to alias"
+        raise FileNotFoundError(message)
     created = 0
     for package in packages:
         alias = package.with_name(

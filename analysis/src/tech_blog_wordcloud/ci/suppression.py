@@ -1,4 +1,4 @@
-"""Require a reason on every `noqa` and `pyright: ignore` comment.
+"""Require a reason on every comment that silences ruff or pyright.
 
 Ruff and pyright accept these suppressions without a reason, so this check
 supplies the rule of docs/design.md 7.2: the reason follows the marker (and its
@@ -18,7 +18,16 @@ from tech_blog_wordcloud.ci.git import run_git
 
 MARKERS = {
     "noqa": re.compile(r"#\s*noqa\b", re.IGNORECASE),
+    "ruff: noqa": re.compile(r"#\s*ruff:\s*noqa\b", re.IGNORECASE),
+    "ruff: disable": re.compile(r"#\s*ruff:\s*disable\b", re.IGNORECASE),
+    "ruff: ignore": re.compile(r"#\s*ruff:\s*ignore\b", re.IGNORECASE),
+    "type: ignore": re.compile(r"#\s*type:\s*ignore\b", re.IGNORECASE),
     "pyright: ignore": re.compile(r"#\s*pyright:\s*ignore\b", re.IGNORECASE),
+    # Any other pyright configuration comment changes the rules of the file; only the
+    # plain `strict` (which tightens them) is free of a reason.
+    "pyright: setting": re.compile(
+        r"#\s*pyright:\s*+(?!ignore\b)(?!strict\s*\Z)", re.IGNORECASE
+    ),
 }
 # ` -- ` and then something that is not whitespace.
 REASON = re.compile(r"\s--\s+\S")
@@ -34,17 +43,23 @@ class Violation:
 
 def find_unreasoned(source: str) -> list[Violation]:
     """Return the suppression comments of `source` that give no reason."""
-    found: list[tuple[int, int, str]] = []
+    found: list[Violation] = []
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type != tokenize.COMMENT:
             continue
-        for marker, pattern in MARKERS.items():
-            for match in pattern.finditer(token.string):
-                # The reason of one marker ends where the next comment starts.
-                reason_area = token.string[match.end() :].split("#")[0]
-                if REASON.search(reason_area) is None:
-                    found.append((token.start[0], match.start(), marker))
-    return [Violation(line=line, marker=marker) for line, _, marker in sorted(found)]
+        comment = token.string
+        markers = sorted(
+            (match.start(), match.end(), marker)
+            for marker, pattern in MARKERS.items()
+            for match in pattern.finditer(comment)
+        )
+        for index, (_, end, marker) in enumerate(markers):
+            # The reason of a marker ends where the next marker starts, so a
+            # "#" inside the reason (an issue number) does not cut it short.
+            following = markers[index + 1][0] if index + 1 < len(markers) else None
+            if REASON.search(comment[end:following]) is None:
+                found.append(Violation(line=token.start[0], marker=marker))
+    return found
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -60,6 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--exclude-standard",
         "--",
         "*.py",
+        "*.pyi",
     )
     failed = False
     for name in filter(None, listing.split("\0")):

@@ -11,8 +11,19 @@ from tech_blog_wordcloud.ci.git import run_git
 TYPESCRIPT_SUFFIXES = frozenset({".ts", ".tsx"})
 
 
+# mutmut names the mutants of a function `x_<name>` and those of a method
+# `x\u01c1<Class>\u01c1<name>`, followed by `__mutmut_<n>`.
+FUNCTION_NAME_START = "x[_\u01c1]*"
+
+
 def mutmut_patterns(paths: Iterable[str]) -> list[str]:
-    """Return mutmut name patterns for the changed `analysis/src` modules."""
+    """Return mutmut name patterns for the changed `analysis/src` modules.
+
+    mutmut matches them with `fnmatch`, where `*` also spans dots. The mutants
+    of an `__init__.py` carry the package as their module, so its pattern asks
+    for a function name right after the package and leaves the modules next to
+    it out.
+    """
     patterns: list[str] = []
     for path in map(PurePosixPath, paths):
         if path.parts[:2] != ("analysis", "src") or path.suffix != ".py":
@@ -20,8 +31,11 @@ def mutmut_patterns(paths: Iterable[str]) -> list[str]:
         module = path.with_suffix("").parts[2:]
         if module[-1] == "__init__":
             module = module[:-1]
+            suffix = FUNCTION_NAME_START
+        else:
+            suffix = "*"
         if module:
-            patterns.append(".".join(module) + ".*")
+            patterns.append(".".join(module) + "." + suffix)
     return patterns
 
 

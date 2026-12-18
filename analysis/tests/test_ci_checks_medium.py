@@ -401,7 +401,10 @@ def test_weekly_reports_the_scores_in_the_job_summary(
 ) -> None:
     """Both scores go to stdout and to the job summary file."""
     mutmut = tmp_path / "mutmut.json"
-    mutmut.write_text(json.dumps({"killed": 9, "survived": 1}), encoding="utf-8")
+    mutmut.write_text(
+        json.dumps({"killed": 9, "timeout": 0, "survived": 1, "no_tests": 0}),
+        encoding="utf-8",
+    )
     stryker = tmp_path / "stryker.json"
     stryker.write_text(
         json.dumps({"files": {"a.ts": {"mutants": [{"status": "Killed"}]}}}),
@@ -424,7 +427,10 @@ def test_weekly_fails_with_one_and_writes_the_issue_body_below_the_gate(
 ) -> None:
     """Exit code 1 tells the workflow to open an Issue; its body is written."""
     mutmut = tmp_path / "mutmut.json"
-    mutmut.write_text(json.dumps({"killed": 1, "survived": 9}), encoding="utf-8")
+    mutmut.write_text(
+        json.dumps({"killed": 1, "timeout": 0, "survived": 9, "no_tests": 0}),
+        encoding="utf-8",
+    )
     stryker = tmp_path / "stryker.json"
     stryker.write_text(json.dumps({"files": {}}), encoding="utf-8")
     body = tmp_path / "issue.md"
@@ -444,7 +450,10 @@ def test_weekly_writes_no_issue_body_when_both_scores_are_healthy(
 ) -> None:
     """No Issue means no body file."""
     mutmut = tmp_path / "mutmut.json"
-    mutmut.write_text(json.dumps({"killed": 1}), encoding="utf-8")
+    mutmut.write_text(
+        json.dumps({"killed": 1, "timeout": 0, "survived": 0, "no_tests": 0}),
+        encoding="utf-8",
+    )
     stryker = tmp_path / "stryker.json"
     stryker.write_text(json.dumps({"files": {}}), encoding="utf-8")
     body = tmp_path / "issue.md"
