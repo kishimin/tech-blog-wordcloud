@@ -10,13 +10,13 @@ Worker（Hono）が提供する API の契約である。すべて JSON（`appli
 { "error": { "code": "validation_failed", "message": "word must be 1 to 50 characters" } }
 ```
 
-| HTTP | `code`               | 使う場面                               |
-| ---- | -------------------- | -------------------------------------- |
-| 400  | `validation_failed`  | 入力が契約に合わない                   |
-| 401  | `unauthorized`       | 内部 API のトークンが無い・違う        |
-| 403  | `forbidden`          | 管理用 API で Access の JWT を検証できない |
-| 404  | `not_found`          | 単位・語が無い                         |
-| 409  | `conflict`           | 同じ語がすでにある                     |
+| HTTP | `code` | 使う場面 |
+| --- | --- | --- |
+| 400 | `validation_failed` | 入力が契約に合わない |
+| 401 | `unauthorized` | 内部 API のトークンが無い・違う |
+| 403 | `forbidden` | 管理用 API で Access の JWT を検証できない |
+| 404 | `not_found` | 単位・語が無い |
+| 409 | `conflict` | 同じ語がすでにある |
 
 `message` に秘密情報、トークン、メールアドレスを入れない。
 
@@ -83,19 +83,19 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 
 ### 除外語
 
-| メソッド | パス                              | 本文・応答                                   |
-| -------- | --------------------------------- | -------------------------------------------- |
-| GET      | `/api/admin/excluded-words`       | `{ "words": [{ "word": "こと", "createdAt": "..." }] }`（語の順） |
-| POST     | `/api/admin/excluded-words`       | `{ "word": "こと" }` → 201。同じ語があれば 409 |
-| DELETE   | `/api/admin/excluded-words/:word` | 204。無ければ 404                            |
+| メソッド | パス | 本文・応答 |
+| --- | --- | --- |
+| GET | `/api/admin/excluded-words` | `{ "words": [{ "word": "こと", "createdAt": "..." }] }`（語の順） |
+| POST | `/api/admin/excluded-words` | `{ "word": "こと" }` → 201。同じ語があれば 409 |
+| DELETE | `/api/admin/excluded-words/:word` | 200 と `{ "analysis": { "requested": true } }`。無ければ 404 |
 
 ### ユーザー辞書
 
-| メソッド | パス                                  | 本文・応答                                     |
-| -------- | ------------------------------------- | ---------------------------------------------- |
-| GET      | `/api/admin/user-dictionary`          | `{ "entries": [Entry] }`（表層形の順）          |
-| POST     | `/api/admin/user-dictionary`          | `Entry` → 201。同じ表層形があれば 409           |
-| DELETE   | `/api/admin/user-dictionary/:surface` | 204。無ければ 404                              |
+| メソッド | パス | 本文・応答 |
+| --- | --- | --- |
+| GET | `/api/admin/user-dictionary` | `{ "entries": [Entry] }`（表層形の順） |
+| POST | `/api/admin/user-dictionary` | `Entry` → 201。同じ表層形があれば 409 |
+| DELETE | `/api/admin/user-dictionary/:surface` | 200 と `{ "analysis": { "requested": true } }`。無ければ 404 |
 
 ```json
 { "surface": "Cloudflare Workers", "reading": "クラウドフレアワーカーズ", "normalizedForm": "Cloudflare Workers", "pos": "proper" }
@@ -105,10 +105,10 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 
 ### 解析の起動と状態
 
-| メソッド | パス                     | 内容                                                                   |
-| -------- | ------------------------ | ---------------------------------------------------------------------- |
-| POST     | `/api/admin/analysis`    | 「今すぐ更新」。`reason: manual` の依頼を入れ、202 と `{ "analysis": { "requested": true } }` |
-| GET      | `/api/admin/analysis`    | 直近 10 件の依頼と実行の状態を D1 から返す                               |
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| POST | `/api/admin/analysis` | 「今すぐ更新」。`reason: manual` の依頼を入れ、202 と `{ "analysis": { "requested": true } }` |
+| GET | `/api/admin/analysis` | 直近 10 件の依頼と実行の状態を D1 から返す |
 
 ```json
 {
