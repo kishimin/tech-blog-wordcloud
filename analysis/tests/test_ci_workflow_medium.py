@@ -1,5 +1,6 @@
 """The workflow and README keep the checks strict and agree with each other."""
 
+import json
 import os
 import re
 import shutil
@@ -247,4 +248,16 @@ def test_stryker_runs_in_one_line_that_skips_an_empty_change_list() -> None:
     assert _ci_line("mutation-typescript", "bun run") == (
         "[ ! -s changed-web-sources.txt ] || bun run --cwd web mutation --mutate"
         ' "$(cat changed-web-sources.txt)"'
+    )
+
+
+def test_the_weekly_stryker_run_names_its_configuration_as_an_argument() -> None:
+    """Stryker takes the configuration file by position and has no option for it."""
+    package = cast(
+        "dict[str, dict[str, str]]",
+        json.loads((ROOT / "web" / "package.json").read_text(encoding="utf-8")),
+    )
+
+    assert package["scripts"]["mutation:weekly"] == (
+        "stryker run stryker.weekly.config.json"
     )

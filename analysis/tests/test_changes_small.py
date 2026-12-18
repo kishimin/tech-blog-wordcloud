@@ -83,6 +83,8 @@ def test_web_files_that_are_not_package_sources_are_not_mutated() -> None:
     """Tests, configuration and other languages are out of the scope."""
     paths = [
         "web/app/tests/word-color.small.test.ts",
+        "web/app/src/word-color.small.test.ts",
+        "web/app/src/word-swatch.spec.tsx",
         "web/app/src/styles.css",
         "web/vitest.config.ts",
         "web/package.json",
