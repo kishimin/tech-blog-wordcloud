@@ -9,6 +9,7 @@ import pytest
 
 from tech_blog_wordcloud.ci import (
     acceptance_lock,
+    changes,
     coverage_gate,
     mutation_python,
     mutation_weekly,
@@ -90,6 +91,34 @@ def test_changed_paths_counts_only_the_branch_since_the_merge_base(
 def test_changed_paths_is_empty_without_changes(repo: Path) -> None:
     """A branch that changed nothing has no changed paths."""
     assert changed_paths(repo, "main") == []
+
+
+def test_changes_main_lists_the_changed_web_sources_for_stryker(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Stryker is given the changed sources, comma-separated, relative to web/."""
+    _write(repo, "web/app/src/a.ts", "export const a = 1;\n")
+    _write(repo, "web/app/src/b.tsx", "export const b = 2;\n")
+    _write(repo, "web/app/tests/a.small.test.ts", "export {};\n")
+    _commit(repo, "web sources")
+
+    code = changes.main(["stryker", "--base", "main"], root=repo)
+
+    assert code == 0
+    assert capsys.readouterr().out == "app/src/a.ts,app/src/b.tsx\n"
+
+
+def test_changes_main_prints_nothing_when_no_web_source_changed(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An empty answer tells the workflow there is nothing to mutate."""
+    _write(repo, "notes.txt", "changed\n")
+    _commit(repo, "notes only")
+
+    code = changes.main(["stryker", "--base", "main"], root=repo)
+
+    assert code == 0
+    assert capsys.readouterr().out == ""
 
 
 def test_lock_passes_a_branch_that_only_adds_acceptance_files(

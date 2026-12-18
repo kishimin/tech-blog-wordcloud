@@ -17,6 +17,11 @@ def test_a_package_init_becomes_a_pattern_of_the_package() -> None:
     assert mutmut_patterns(paths) == ["tech_blog_wordcloud.ci.*"]
 
 
+def test_the_source_root_init_names_no_module() -> None:
+    """An `__init__.py` directly in `src` is not a module of any package."""
+    assert mutmut_patterns(["analysis/src/__init__.py"]) == []
+
+
 def test_files_outside_the_package_source_are_not_mutated() -> None:
     """Tests, other languages and other directories are out of the scope."""
     paths = [
