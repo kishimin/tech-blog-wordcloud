@@ -16,6 +16,10 @@ reports/
 .stryker-tmp/
 *.tsbuildinfo
 
+# Files the CI jobs hand from one step to the next
+changed-web-sources.txt
+mutation-issue.md
+
 # Local environment (ADR-0075: development values live in .dev.vars)
 .dev.vars
 .env

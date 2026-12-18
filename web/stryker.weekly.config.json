@@ -1,0 +1,11 @@
+{
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.config.ts" },
+  "mutate": ["*/src/**/*.{ts,tsx}"],
+  "coverageAnalysis": "perTest",
+  "concurrency": 4,
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "thresholds": { "high": 90, "low": 80 }
+}

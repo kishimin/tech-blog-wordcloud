@@ -40,9 +40,7 @@ export default defineConfig(
       "@typescript-eslint/ban-ts-comment": [
         "error",
         {
-          "ts-expect-error": "allow-with-description",
-          minimumDescriptionLength: 3,
-          descriptionFormat: "^ -- \\S",
+          "ts-expect-error": { descriptionFormat: "^ -- \\S" },
         },
       ],
     },

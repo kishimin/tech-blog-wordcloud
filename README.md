@@ -1,0 +1,207 @@
+<div id="top"></div>
+
+# tech-blog-wordcloud
+
+Fetch the owner's Qiita and Zenn articles, count their words with Sudachi, and show the result as a word cloud.
+
+## Tech Stack
+
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![uv](https://img.shields.io/badge/uv-locked-DE5FE9?style=for-the-badge&logo=uv&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-workspaces-000000?style=for-the-badge&logo=bun&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+
+## Table of Contents
+
+1. [About the Project](#about-the-project)
+2. [Environment](#environment)
+3. [Directory Structure](#directory-structure)
+4. [Getting Started](#getting-started)
+5. [Usage](#usage)
+6. [Available Commands](#available-commands)
+7. [Troubleshooting](#troubleshooting)
+8. [License](#license)
+
+## About the Project
+
+The repository holds the analysis (`analysis/`, Python) and the Worker and screens (`web/`, TypeScript).
+Only the development foundation exists so far: the checks that every pull request has to pass.
+The design is in `docs/design.md` (section 7 describes the checks) on the documentation branch.
+
+Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are the required checks of `main`.
+
+| Job | What it checks |
+| --- | --- |
+| `python` | ruff format and lint (`select = ["ALL"]`), pyright `strict`, pytest, line and branch coverage of at least 80%, a reason on every suppression comment, and the acceptance test |
+| `typescript` | Biome format, ESLint (typescript-eslint strict and stylistic, react-hooks, jsx-a11y), `tsc --noEmit`, Vitest, coverage of at least 80% |
+| `markdown` | markdownlint-cli2 |
+| `workflows` | actionlint, zizmor, and every external action pinned by a full commit SHA |
+| `secrets` | gitleaks over every commit of the branch |
+| `acceptance-lock` | the approved tests of the merge base stay unchanged |
+| `mutation-python` | mutmut on the changed `analysis/src` modules, score of at least 80% |
+| `mutation-typescript` | Stryker on the changed `web/**/src` files, score of at least 80% |
+
+`.github/workflows/mutation-weekly.yml` mutates all of both source trees every Monday and opens an Issue when a score is below 80%.
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## Environment
+
+| Tool | Version | Used for |
+| --- | --- | --- |
+| Python | 3.13 (`analysis/.python-version`) | `analysis/` |
+| uv | current | installing the locked Python dependencies |
+| Bun | current | installing the locked web dependencies and running its scripts |
+| Node.js | 20 or later | runs Vitest, ESLint and Stryker |
+| Git | current | the checks compare the branch with `origin/main` |
+| gitleaks | 8.30.1 | the `secrets` job |
+| actionlint | 1.7.12 | the `workflows` job |
+
+The Python tools (ruff, pyright, pytest, mutmut, zizmor) are locked in `analysis/uv.lock`.
+The web tools (Biome, ESLint, Vitest, Stryker, markdownlint-cli2) are locked in `web/bun.lock`.
+No token or secret is needed to run any check.
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## Directory Structure
+
+```text
+analysis/            Python (uv). src/tech_blog_wordcloud, tests (small and medium)
+  src/tech_blog_wordcloud/ci/   the checks that no off-the-shelf tool provides
+web/                 TypeScript (Bun workspace)
+  app/               React. src and tests
+acceptance/          acceptance tests; approved ones are never edited
+.github/workflows/   ci-pull-request.yml and mutation-weekly.yml
+```
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## Getting Started
+
+1. Install Git, uv, Bun and Node.js.
+2. Install gitleaks and actionlint, which are single binaries and not locked by uv or Bun.
+
+   gitleaks, installed with winget, Homebrew or Go:
+
+   ```bash
+   winget install Gitleaks.Gitleaks
+   brew install gitleaks
+   go install github.com/gitleaks/gitleaks/v8@latest
+   ```
+
+   actionlint, installed with winget, Homebrew or Go:
+
+   ```bash
+   winget install rhysd.actionlint
+   brew install actionlint
+   go install github.com/rhysd/actionlint/cmd/actionlint@latest
+   ```
+
+   You can also download a binary from the releases page of each project.
+3. Install the locked dependencies:
+
+   ```bash
+   uv sync --locked --project analysis
+   bun install --frozen-lockfile --cwd web
+   ```
+
+4. Make sure `origin/main` exists (`git fetch origin main`). The pull request checks compare your branch with it.
+
+mutmut does not run on Windows. Run the mutation checks of Python on Linux or in WSL.
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## Usage
+
+Run the commands of the job you want to reproduce from the repository root; the next section lists them.
+Each command works on its own, so you can run any one of them alone.
+A pull request that changes `acceptance/` is judged by the `acceptance-lock` job: adding files is fine, and editing a file needs the `atdd-unlock-approved` label.
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## Available Commands
+
+Run them from the repository root. Each exits with code 0 on a tree without changes.
+
+`python` job:
+
+```bash
+uv sync --locked --project analysis
+bun install --frozen-lockfile --cwd web
+uv run --project analysis ruff format --check analysis
+uv run --project analysis ruff check analysis
+uv run --project analysis pyright --project analysis
+uv run --project analysis pytest analysis/tests --cov=tech_blog_wordcloud --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
+uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
+uv run --project analysis pytest acceptance -p no:cacheprovider
+```
+
+`typescript` job:
+
+```bash
+bun run --cwd web format:check
+bun run --cwd web lint
+bun run --cwd web typecheck
+bun run --cwd web test:coverage
+```
+
+`markdown` job:
+
+```bash
+bun run --cwd web markdown
+```
+
+`workflows` job:
+
+```bash
+actionlint
+uv run --project analysis zizmor --offline .github
+```
+
+`secrets` job:
+
+```bash
+gitleaks git --log-opts="origin/main..HEAD" --redact --no-banner .
+```
+
+`acceptance-lock` job:
+
+```bash
+uv run --project analysis python -m tech_blog_wordcloud.ci.acceptance_lock
+```
+
+`mutation-python` job (it mutates only the `analysis/src` modules your branch changed):
+
+```bash
+uv run --project analysis python -m tech_blog_wordcloud.ci.mutation_python
+```
+
+`mutation-typescript` job (the command lists the `web/**/src` files your branch changed in `changed-web-sources.txt`):
+
+```bash
+uv run --project analysis python -m tech_blog_wordcloud.ci.changes stryker > changed-web-sources.txt
+```
+
+When the file is not empty, the job runs Stryker on exactly those files with `bun run --cwd web mutation --mutate "$(cat changed-web-sources.txt)"`.
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `mutmut` fails on Windows | mutmut does not run on Windows. Use Linux or WSL. |
+| `git merge-base origin/main HEAD` fails | `origin/main` is missing. Run `git fetch origin main`. |
+| `uv sync --locked` reports that the lockfile needs an update | Run `uv lock --project analysis` and commit `analysis/uv.lock`. |
+| `bun install --frozen-lockfile` reports that the lockfile changed | Run `bun install --cwd web` and commit `web/bun.lock`. |
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+
+## License
+
+See [LICENSE](LICENSE).
+
+<p align="right">(<a href="#top">back to top</a>)</p>
