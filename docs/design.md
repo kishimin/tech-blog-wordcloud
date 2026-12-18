@@ -44,7 +44,7 @@ web/                 TypeScript。Bun のワークスペース
   migrations/        D1 のマイグレーション（SQL）
 acceptance/          Acceptance Test（Playwright と pytest）。確定後は編集しない
 docs/                要件定義書と設計書
-.github/workflows/   CI・解析・デプロイ・ミューテーション
+.github/workflows/   CI・解析・ミューテーション
 ```
 
 ## 2. 技術スタック
