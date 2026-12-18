@@ -131,7 +131,10 @@ def test_lock_passes_a_branch_that_only_adds_acceptance_files(
     code = acceptance_lock.main(["--base", "main"], root=repo, environ={})
 
     assert code == 0
-    assert "unchanged" in capsys.readouterr().out
+    assert (
+        capsys.readouterr().out
+        == "The approved tests of the merge base are unchanged.\n"
+    )
 
 
 def test_lock_fails_a_modified_acceptance_file(
@@ -144,7 +147,9 @@ def test_lock_fails_a_modified_acceptance_file(
     code = acceptance_lock.main(["--base", "main"], root=repo, environ={})
 
     assert code == 1
-    assert "acceptance/test_a.py" in capsys.readouterr().out
+    assert capsys.readouterr().out == (
+        "These approved tests may not change:\nacceptance/test_a.py: modified\n"
+    )
 
 
 def test_lock_fails_a_renamed_acceptance_file(repo: Path) -> None:
@@ -182,8 +187,9 @@ def test_lock_lets_a_labeled_modification_through_and_lists_it(
     )
 
     assert code == 0
-    assert "acceptance/test_a.py" in capsys.readouterr().out
-    assert "acceptance/test_a.py" in summary.read_text(encoding="utf-8")
+    listing = "Edited with the atdd-unlock-approved label:\n- `acceptance/test_a.py`\n"
+    assert capsys.readouterr().out == listing
+    assert summary.read_text(encoding="utf-8") == listing
 
 
 def test_lock_reads_the_labels_from_the_environment(repo: Path) -> None:
@@ -311,7 +317,7 @@ def test_coverage_gate_fails_and_explains_a_low_figure(
     )
 
     assert coverage_gate.main([str(path)]) == 1
-    assert "branch coverage" in capsys.readouterr().out
+    assert capsys.readouterr().out == "branch coverage 10.0% is below 80%\n"
 
 
 def test_run_command_returns_the_exit_code_and_the_output(tmp_path: Path) -> None:
@@ -362,7 +368,10 @@ def test_mutation_python_main_does_nothing_when_no_module_changed(
 
     assert code == 0
     assert calls == []
-    assert "nothing to mutate" in capsys.readouterr().out
+    assert (
+        capsys.readouterr().out
+        == "No analysis/src module changed; nothing to mutate.\n"
+    )
 
 
 def test_mutation_python_main_scores_the_changed_modules(
@@ -382,7 +391,9 @@ def test_mutation_python_main_scores_the_changed_modules(
 
     assert code == 1
     assert calls[0][-2:] == ("run", "tech_blog_wordcloud.new.*")
-    assert "50.0%" in capsys.readouterr().out
+    assert capsys.readouterr().out == (
+        "Python mutation score of the changed modules: 50.0% (gate: 80%)\n"
+    )
 
 
 def test_weekly_reports_the_scores_in_the_job_summary(

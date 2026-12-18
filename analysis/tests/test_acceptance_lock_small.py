@@ -3,6 +3,7 @@
 from tech_blog_wordcloud.ci.acceptance_lock import (
     UNLOCK_LABEL,
     Change,
+    Verdict,
     has_unlock_label,
     judge,
     parse_name_status,
@@ -52,8 +53,7 @@ def test_a_modification_is_blocked_without_the_label() -> None:
     """Editing an existing file fails and names the file."""
     verdict = judge([Change(status="M", paths=("acceptance/old.py",))], approved=False)
 
-    assert len(verdict.blocked) == 1
-    assert "acceptance/old.py" in verdict.blocked[0]
+    assert verdict.blocked == ["acceptance/old.py: modified"]
     assert verdict.approved == []
 
 
@@ -69,8 +69,7 @@ def test_a_deletion_is_blocked_even_with_the_label() -> None:
     """Deleting an Acceptance Test is never approved."""
     verdict = judge([Change(status="D", paths=("acceptance/gone.py",))], approved=True)
 
-    assert len(verdict.blocked) == 1
-    assert "acceptance/gone.py" in verdict.blocked[0]
+    assert verdict.blocked == ["acceptance/gone.py: deleted"]
 
 
 def test_a_rename_is_blocked_even_with_the_label() -> None:
@@ -79,8 +78,7 @@ def test_a_rename_is_blocked_even_with_the_label() -> None:
 
     verdict = judge([change], approved=True)
 
-    assert len(verdict.blocked) == 1
-    assert "acceptance/old.py" in verdict.blocked[0]
+    assert verdict.blocked == ["acceptance/old.py: renamed to acceptance/new.py"]
     assert verdict.approved == []
 
 
@@ -88,7 +86,26 @@ def test_a_type_change_is_blocked_even_with_the_label() -> None:
     """Replacing a file by a link or the reverse is not an edit of its content."""
     verdict = judge([Change(status="T", paths=("acceptance/x.py",))], approved=True)
 
-    assert len(verdict.blocked) == 1
+    assert verdict.blocked == ["acceptance/x.py: changed its type"]
+
+
+def test_an_unknown_status_is_blocked() -> None:
+    """A status the check does not know is never let through."""
+    verdict = judge([Change(status="U", paths=("acceptance/x.py",))], approved=True)
+
+    assert verdict.blocked == ["acceptance/x.py: changed"]
+
+
+def test_an_added_and_a_copied_file_do_not_count_as_edits_with_the_label() -> None:
+    """Additions are not reported as approved edits."""
+    changes = [
+        Change(status="A", paths=("acceptance/new.py",)),
+        Change(status="C", paths=("acceptance/a.py", "acceptance/b.py")),
+    ]
+
+    verdict = judge(changes, approved=True)
+
+    assert verdict == Verdict(blocked=[], approved=[])
 
 
 def test_a_copy_is_an_addition() -> None:
@@ -111,8 +128,7 @@ def test_every_change_is_judged_on_its_own() -> None:
     verdict = judge(changes, approved=True)
 
     assert verdict.approved == ["acceptance/edited.py"]
-    assert len(verdict.blocked) == 1
-    assert "acceptance/gone.py" in verdict.blocked[0]
+    assert verdict.blocked == ["acceptance/gone.py: deleted"]
 
 
 def test_the_label_is_found_in_a_comma_separated_list() -> None:

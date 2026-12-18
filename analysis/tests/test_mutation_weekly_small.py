@@ -11,15 +11,14 @@ def test_the_summary_has_one_line_per_language_with_its_score() -> None:
     """Each language gets a line that states its score in percent."""
     lines = summary_lines({"Python": 85.0, "TypeScript": 92.5})
 
-    assert "- Python: 85.0%" in lines
-    assert "- TypeScript: 92.5%" in lines
-
-
-def test_the_summary_states_the_gate() -> None:
-    """The reader sees which score counts as low."""
-    lines = summary_lines({"Python": 85.0, "TypeScript": 92.5})
-
-    assert any("80%" in line for line in lines)
+    assert lines == [
+        "## Mutation score",
+        "",
+        "- Python: 85.0%",
+        "- TypeScript: 92.5%",
+        "",
+        "Each score is expected to reach 80%.",
+    ]
 
 
 def test_a_language_below_80_percent_is_low() -> None:
@@ -45,6 +44,13 @@ def test_the_issue_body_names_the_low_languages_and_every_score() -> None:
     """The Issue says which score fell and shows both figures."""
     body = issue_body({"Python": 70.0, "TypeScript": 90.0})
 
-    assert "Python" in body
-    assert "70.0%" in body
-    assert "90.0%" in body
+    assert body == (
+        "The weekly mutation run scored below 80% for: Python.\n"
+        "\n"
+        "## Mutation score\n"
+        "\n"
+        "- Python: 70.0%\n"
+        "- TypeScript: 90.0%\n"
+        "\n"
+        "Each score is expected to reach 80%.\n"
+    )
