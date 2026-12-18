@@ -202,7 +202,7 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 
 全体のスコアは、ツールごとに、検出したミュータント（Stryker は killed と timeout、mutmut は killed と timeout）の数を、
 検出したものと生き残ったもの（survived と no coverage）の合計で割った値とする。範囲は、Python は `analysis/src` のすべて、
-TypeScript は `web/**/src` のすべてである。
+TypeScript は `web/**/src` のすべてである。ソースの隣に置いたテスト（`.test.ts(x)`・`.spec.ts(x)`）は、測る対象のコードではないので範囲に含めない。
 
 ### 7.2 PR の検査
 
@@ -231,6 +231,7 @@ TypeScript は `web/**/src` のすべてである。
 - Acceptance Test はジョブを使い捨ての複製の中で再現し、パッケージのレジストリへ接続しない。Bun はキャッシュのフォルダ名に
   レジストリのホスト名を入れるため、`python` ジョブは AT の前に、導入済みのキャッシュへ別名を付ける。
 - Stryker の PR 実行は、merge base から変更した `web/**/src` のファイルだけを `--mutate` に渡す。対象が無ければ成功とする。
+  `--mutate` は設定ファイルの除外ごと置き換えるので、テストは渡す前に除く。
 - mutmut の PR 実行は、merge base から変更した `analysis/src` のファイルのミューテーションスコアが 80% 未満なら失敗とし、
   対象が無ければ成功とする。変更したファイルにミュータントが1つも無いとき（コードの無いモジュールなど）も成功とする。
   `mutmut run` はミュータントの名前のパターンを受け取るので、変更したファイルのモジュール名を渡して絞る。
