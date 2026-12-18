@@ -63,7 +63,7 @@ Worker（Hono）が提供する API の契約である。すべて JSON（`appli
 ## 管理用 API（`/api/admin`）
 
 Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を検証する。検証できなければ 403。
-変更を伴う要求（`PUT`・`POST`・`DELETE`）が成功すると、Worker は同じ D1 の batch で `reason: settings` の解析の依頼
+設定・除外語・ユーザー辞書を変える要求（`PUT`・`POST`・`DELETE`）が成功すると、Worker は同じ D1 の batch で `reason: settings` の解析の依頼
 （`analysis_runs` の `queued`）を入れる。変更と依頼は両方入るか、どちらも入らない。応答には次を含める。
 
 ```json
@@ -169,6 +169,6 @@ GitHub Actions の `analyze.yml` だけが呼ぶ。`Authorization: Bearer <OIDC 
 ```
 
 - `failedSources` に入った媒体の記事と、その媒体の記事だけから成る単位は、前回の結果を残す。それ以外は、本文に含まれないものを消す
-  （`docs/design.md` 3.3）。
+  （`docs/design.md` 3.3）。全記事と年の単位に何を入れて送るかは未決である（`docs/design.md` 9 章）。
 - 本文は 10 MB まで。`words` は単位ごとに 300 語まで。違反は 400 で、何も変えない。
 - 成功は 204。
