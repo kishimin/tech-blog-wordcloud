@@ -33,14 +33,11 @@ line-length = 88
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    # D203 and D213 contradict D211 and D212, which are the style kept.
-    "D203",
-    "D213",
-    # The formatter's own output conflicts with these two (ruff warns about them).
-    "COM812",
-    "ISC001",
-    # The licence is the LICENSE file at the repository root, not a header in each file.
-    "CPY001",
+    "D203",  # contradicts D211, which is the style kept
+    "D213",  # contradicts D212, which is the style kept
+    "COM812",  # conflicts with the formatter's own output
+    "ISC001",  # conflicts with the formatter's own output
+    "CPY001",  # the licence is the LICENSE file at the repository root, not a header
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -69,5 +66,5 @@ source = ["tech_blog_wordcloud"]
 show_missing = true
 
 [tool.mutmut]
-paths_to_mutate = ["src/tech_blog_wordcloud/"]
-tests_dir = ["tests/"]
+source_paths = ["src/tech_blog_wordcloud/"]
+pytest_add_cli_args_test_selection = ["tests/"]
