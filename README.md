@@ -39,7 +39,7 @@ Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are 
 | `typescript` | Biome format, ESLint (typescript-eslint strict and stylistic, react-hooks, jsx-a11y), `tsc --noEmit`, Vitest, coverage of at least 80% |
 | `markdown` | markdownlint-cli2 |
 | `workflows` | actionlint, zizmor, and every external action pinned by a full commit SHA |
-| `secrets` | gitleaks over every commit of the branch |
+| `secrets` | gitleaks over every commit of the branch, ignoring `gitleaks:allow` comments |
 | `acceptance-lock` | the approved tests of the merge base stay unchanged |
 | `mutation-python` | mutmut on the changed `analysis/src` modules, score of at least 80% |
 | `mutation-typescript` | Stryker on the changed `web/**/src` files, score of at least 80% |
@@ -53,9 +53,9 @@ Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are 
 | Tool | Version | Used for |
 | --- | --- | --- |
 | Python | 3.13 (`analysis/.python-version`) | `analysis/` |
-| uv | current | installing the locked Python dependencies |
-| Bun | current | installing the locked web dependencies and running its scripts |
-| Node.js | 20 or later | runs Vitest, ESLint and Stryker |
+| uv | 0.13.4 | installing the locked Python dependencies (the version CI installs) |
+| Bun | 1.3.13 | installing the locked web dependencies and running its scripts (the version CI installs) |
+| Node.js | 22.12 or later, except 23 and 25 | runs Vitest, ESLint and Stryker (the range Vitest and Stryker declare in `engines`) |
 | Git | current | the checks compare the branch with `origin/main` |
 | gitleaks | 8.30.1 | the `secrets` job |
 | actionlint | 1.7.12 | the `workflows` job |
@@ -131,16 +131,16 @@ Run them from the repository root. Each exits with code 0 on a tree without chan
 ```bash
 uv sync --locked --project analysis
 bun install --frozen-lockfile --cwd web
-uv run --project analysis ruff format --check analysis
-uv run --project analysis ruff check analysis
+uv run --project analysis ruff format --check --config analysis/pyproject.toml analysis acceptance
+uv run --project analysis ruff check --config analysis/pyproject.toml analysis acceptance
 uv run --project analysis pyright --project analysis
-uv run --project analysis pytest analysis/tests --cov=tech_blog_wordcloud --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
+uv run --project analysis pytest analysis/tests --cov=analysis/src --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
 uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
 uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
-uv run --project analysis pytest acceptance -p no:cacheprovider || [ "$?" -eq 5 ]
+uv run --project analysis pytest acceptance -p no:cacheprovider || { [ "$?" -eq 5 ] && [ "${TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX:-}" = 1 ]; }
 ```
 
-Exit code 5 means that nothing was collected: the acceptance test skips itself when it runs inside its own sandbox, and the command accepts that.
+Exit code 5 means that nothing was collected. The acceptance test skips itself when it runs inside its own sandbox, which sets `TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX=1`, and only there does the command accept that; anywhere else an empty run fails.
 
 The acceptance test reproduces the other jobs with every package registry closed, so that nothing is downloaded.
 Bun names its cache folders after the registry host; the `bun_cache` command aliases the folders of the warm cache so that the closed registry finds them.
@@ -167,12 +167,15 @@ bun run --cwd web markdown
 ```bash
 actionlint
 uv run --project analysis zizmor --offline .github
+status=0; grep -rnE 'zizmor:[[:blank:]]*ignore' .github || status=$?; [ "$status" -eq 1 ]
 ```
+
+The last command forbids an inline ignore comment for zizmor, which would switch off the check that every external action is pinned. It succeeds only when grep finds none (exit code 1).
 
 `secrets` job:
 
 ```bash
-gitleaks git --log-opts="origin/main..HEAD" --redact --no-banner .
+gitleaks git --log-opts="--diff-merges=first-parent origin/main..HEAD" --ignore-gitleaks-allow --redact --no-banner .
 ```
 
 `acceptance-lock` job:
@@ -191,9 +194,10 @@ uv run --project analysis python -m tech_blog_wordcloud.ci.mutation_python
 
 ```bash
 uv run --project analysis python -m tech_blog_wordcloud.ci.changes stryker > changed-web-sources.txt
+[ ! -s changed-web-sources.txt ] || bun run --cwd web mutation --mutate "$(cat changed-web-sources.txt)"
 ```
 
-When the file is not empty, the job runs Stryker on exactly those files with `bun run --cwd web mutation --mutate "$(cat changed-web-sources.txt)"`.
+When the file is empty, nothing is mutated and the second command succeeds; otherwise Stryker runs on exactly the files listed.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 

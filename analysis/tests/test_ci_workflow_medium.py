@@ -151,11 +151,15 @@ def test_ruff_checks_the_acceptance_tests_too(command: str) -> None:
     assert line.endswith(" analysis acceptance")
 
 
-def test_the_acceptance_tests_may_use_assert_with_a_reason() -> None:
-    """Tests there state expectations with `assert`, as those under tests/."""
-    text = (ROOT / "analysis" / "pyproject.toml").read_text(encoding="utf-8")
+def test_the_acceptance_tests_may_use_assert_and_are_type_checked() -> None:
+    """Tests there state expectations with `assert`, and pyright strict covers them."""
+    config = tomllib.loads((ROOT / "analysis" / "pyproject.toml").read_text("utf-8"))
+    ignores = cast(
+        "dict[str, list[str]]", config["tool"]["ruff"]["lint"]["per-file-ignores"]
+    )
 
-    assert re.search(r'"\.\./acceptance/\*\*" = \["S101"\]', text)
+    assert ignores["**/acceptance/**"] == ["S101"]
+    assert "../acceptance" in config["tool"]["pyright"]["include"]
 
 
 def test_secrets_scan_ignores_inline_allowances_and_merge_commit_diffs() -> None:

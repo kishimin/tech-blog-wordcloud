@@ -2,8 +2,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    // The size is part of the file name (ADR-0004).
-    include: ["*/tests/**/*.{small,medium}.test.{ts,tsx}"],
+    // A size suffix (ADR-0004) is not required to be collected: a test that lacks it
+    // must still run, or its failure would go unnoticed.
+    include: ["*/{src,tests}/**/*.{test,spec}.{ts,tsx}"],
     coverage: {
       provider: "v8",
       include: ["*/src/**/*.{ts,tsx}"],
