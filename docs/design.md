@@ -303,3 +303,34 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
 | GitHub の `schedule` の遅れ | 解析ワークフローの Issue で実測し、20 分の目標に収まらなければ Issue を立てる |
+
+## 10. 要件との対応
+
+要件ごとに、それを満たす設計の場所を示す。「設計」はこの文書、「API」は `docs/api-design.md`、「画面」は `docs/ui-design.md` である。
+章を動かすときは、この表も直す。
+
+| 要件 | 定めている場所 |
+| --- | --- |
+| FR-1、FR-2 | 設計 4.1 |
+| FR-3 | 設計 4.1、API の `/api/admin/settings` |
+| FR-4 | 設計 3.3、API の `PUT /api/internal/results`（`failedSources`） |
+| FR-5、FR-6 | 設計 4.2 |
+| FR-7、FR-8、FR-9、FR-10、FR-11 | 設計 4.3 |
+| FR-12 | 設計 3.2・4.4 |
+| FR-13 | 設計 3.1（`clouds`）・4.4 |
+| FR-14、FR-15、FR-16 | 画面 2 章、公開 API |
+| FR-17 | 設計 5 章、画面 2 章 |
+| FR-18、FR-19 | 画面 2 章 |
+| FR-20、FR-21、FR-22、FR-23 | 画面 3 章、管理用 API |
+| FR-24 | 管理用 API（変更と依頼を同じ batch で入れる）、画面 3 章 |
+| FR-25、FR-26 | 画面 3 章、API の `/api/admin/analysis` |
+| FR-27、FR-28、FR-29 | 設計 4.5 |
+| NFR-1、NFR-2 | 設計 6 章 |
+| NFR-3 | 設計 1・6・8 章 |
+| NFR-4 | 設計 6 章 |
+| NFR-5 | 設計 5 章 |
+| NFR-6 | 設計 4.1 |
+| NFR-7、NFR-8、NFR-9、NFR-10、NFR-11、NFR-12 | 設計 7 章 |
+| NFR-13 | 設計 1 章・4.5・8 章 |
+| NFR-14 | 設計 8 章 |
+| NFR-15 | 設計 7.2、画面 1・2 章 |
