@@ -16,7 +16,8 @@ Worker（Hono）が提供する API の契約である。すべて JSON（`appli
 | 401 | `unauthorized` | 内部 API のトークンが無い・違う |
 | 403 | `forbidden` | 管理用 API で Access の JWT を検証できない |
 | 404 | `not_found` | 単位・語が無い |
-| 409 | `conflict` | 同じ語がすでにある |
+| 409 | `conflict` | 同じ語がすでにある。解析の `runId` が存在しない、または実行中ではない |
+| 500 | `internal_error` | 予期しない失敗。`message` に原因の詳細を入れない |
 
 `message` に秘密情報、トークン、メールアドレスを入れない。
 
@@ -26,7 +27,7 @@ Worker（Hono）が提供する API の契約である。すべて JSON（`appli
 
 ### `GET /api/public/units`
 
-選べる単位の一覧を返す。記事は公開日の新しい順。
+選べる単位の一覧を返す。順は、全記事、媒体（キーの順）、年（新しい順）、記事（公開日の新しい順）。
 
 ```json
 {
@@ -133,12 +134,14 @@ GitHub Actions の `analyze.yml` だけが呼ぶ。`Authorization: Bearer <OIDC 
 いま解析するかを尋ねる（`docs/design.md` 4.5）。本文は `{ "githubRunUrl": "https://github.com/.../actions/runs/123" }`。
 
 - 解析するとき: 200 と `{ "runId": 12, "reasons": ["manual", "settings"] }`。`queued` の依頼をすべて `in_progress` にし、`githubRunUrl` を記録する
-- 解析しないとき: 204
+- 解析しないとき: 204。前の解析が `in_progress` のあいだ（30 分以内）も 204
+- `githubRunUrl` が無い、または `https://` で始まる文字列ではない、本文が JSON として読めないときは 400 で、何も変えない
+- `runId` を `finish` で終えるまでに入った依頼は、終えた後の `claim` で渡す
 
 ### `POST /api/internal/analysis-runs/:runId/finish`
 
 `{ "status": "success" }` または `{ "status": "failure" }`。そのとき `in_progress` にした依頼をすべてその状態にする。204。
-存在しない、またはすでに終わった `runId` は 409。
+存在しない、またはすでに終わった `runId`（数として読めないものを含む）は 409。`status` が上の 2 つ以外、または本文が JSON として読めないときは 400。
 
 ### `GET /api/internal/analysis-config`
 
@@ -151,6 +154,8 @@ GitHub Actions の `analyze.yml` だけが呼ぶ。`Authorization: Bearer <OIDC 
   "userDictionary": [Entry]
 }
 ```
+
+`qiitaUserId`・`zennUsername` は、未設定なら空文字 `""` で返す（管理用 API と同じ）。
 
 ### `PUT /api/internal/results`
 
@@ -170,5 +175,14 @@ GitHub Actions の `analyze.yml` だけが呼ぶ。`Authorization: Bearer <OIDC 
 
 - `failedSources` に入った媒体の記事と、その媒体の記事だけから成る単位は、前回の結果を残す。それ以外は本文の内容に置き換え、
   本文に含まれないものを消す。全記事と年には、取得できた媒体の記事だけで集計したものを送る（`docs/design.md` 3.3）。
-- 本文は 10 MB まで。`words` は単位ごとに 300 語まで。違反は 400 で、何も変えない。
+- 次のどれかに当たる本文は 400 で、何も変えない。
+  - 本文が 10 MB（10 × 1024 × 1024 バイト）を超える、UTF-8 として読めない、または JSON として読めない。長さは `Content-Length` を信じず、読んだバイト数で数える
+  - 例に示した項目のどれかが欠けている、または型が違う（`failedSources`・`articles`・`units`・`words` は空の配列でもよい）
+  - `words` が 1 つの単位で 300 語を超える
+  - `source`・`failedSources` が `qiita`・`zenn` 以外、`type` が `docs/design.md` 3.2 の種類以外、`key` がその種類の形に合わない
+  - 件数と頻度が 0 以上の整数ではない、日時が ISO 8601 の UTC ではない、`url` が `https://` で始まらない
+  - 同じ記事、または同じ単位が 2 回出てくる
+  - `failedSources` の媒体の記事、またはその媒体・その媒体の記事の単位が含まれる
+- `runId` が存在しない、または `in_progress` ではないときは 409 で、何も変えない。30 分で打ち切られた解析が、後の結果を上書きしないためである。
+- 日時は UTC のミリ秒つき ISO 8601（`2025-04-01T00:00:00.000Z`）にそろえて保存し、返す。
 - 成功は 204。
