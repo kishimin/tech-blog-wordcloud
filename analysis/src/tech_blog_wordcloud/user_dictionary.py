@@ -1,10 +1,41 @@
 """The words the owner registered for Sudachi (docs/design.md 4.3)."""
 
+import csv
+import io
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-
 type PosKind = Literal["proper", "common"]
+
+# The columns of the V1 form of Sudachi's user dictionary, and UserData after them.
+HEADER = (
+    "IndexForm",
+    "LeftId",
+    "RightId",
+    "Cost",
+    "Headword",
+    "POS1",
+    "POS2",
+    "POS3",
+    "POS4",
+    "POS5",
+    "POS6",
+    "ReadingForm",
+    "NormalizedForm",
+    "DictionaryForm",
+    "SplitA",
+    "SplitB",
+    "WordStructure",
+    "UserData",
+)
+
+# The connection id and the second part of speech of each kind, which are those of
+# the proper and the common nouns of SudachiDict.
+_PROPER = ("4786", "固有名詞")
+_COMMON = ("5146", "普通名詞")
+# Asks Sudachi to estimate the cost of the word.
+_ESTIMATED_COST = "-32768"
 
 
 @dataclass(frozen=True)
@@ -15,3 +46,44 @@ class DictionaryEntry:
     reading: str
     normalized_form: str
     pos: PosKind
+
+
+def dictionary_csv(
+    entries: Sequence[DictionaryEntry], normalize: Callable[[str], str]
+) -> str:
+    """Return the CSV of the entries, in the order they are given.
+
+    The index form is the surface as Sudachi normalizes a text before it looks a word
+    up. The registered normalized form goes into the user data, never into the
+    NormalizedForm column: that column reads a comma as the start of a reference to
+    another word.
+    """
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(HEADER)
+    writer.writerows(_row_of(entry, normalize) for entry in entries)
+    return buffer.getvalue()
+
+
+def _row_of(entry: DictionaryEntry, normalize: Callable[[str], str]) -> list[str]:
+    connection_id, detail = _PROPER if entry.pos == "proper" else _COMMON
+    return [
+        normalize(entry.surface),
+        connection_id,
+        connection_id,
+        _ESTIMATED_COST,
+        entry.surface,
+        "名詞",
+        detail,
+        "一般",
+        "*",
+        "*",
+        "*",
+        entry.reading,
+        "",
+        "",
+        "",
+        "",
+        "",
+        entry.normalized_form,
+    ]
