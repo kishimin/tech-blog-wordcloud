@@ -122,16 +122,19 @@ docs/                要件定義書と設計書
 - Zenn の一覧は `next_page` が `null` になるまでたどる。`zenn.dev/api` は公式に公開された API ではないため、
   応答の形が想定と違うときは Zenn の取得を失敗として扱い、Qiita だけで続ける。
   Qiita も同じく、接続できない・200 以外・想定と違う形のどれかなら Qiita の取得を失敗として扱う。
-  想定する形は次のとおりで、使う項目が欠けている、または型が違えば「想定と違う形」である。ほかの項目は見ない。
-  - Qiita の一覧: 配列。各要素に `id`・`title`・`url`・`created_at`・`rendered_body`（文字列）と `private`（真偽値）
-  - Zenn の一覧: `articles`（配列。各要素に `slug`・`title`・`path`・`published_at`（文字列））と `next_page`（整数か `null`）
-  - Zenn の本文: `article.body_html`（文字列）
-  - 日時はタイムゾーン付きの ISO 8601
+  想定する形は次のとおりで、本文が JSON として読めない、使う項目が欠けている、型が違う、日時が読めない、のどれかなら
+  「想定と違う形」である。ほかの項目は見ない。
+  - Qiita の一覧: オブジェクトの配列。`id`・`title`・`url`・`created_at`・`rendered_body` はどれも文字列、`private` は真偽値
+  - Zenn の一覧: オブジェクト。`articles` はオブジェクトの配列で、`slug`・`title`・`path`・`published_at` はどれも文字列。`next_page` は整数か `null`
+  - Zenn の本文: オブジェクト。`article` はオブジェクトで、その `body_html` は文字列
+  - 日時（`created_at`・`published_at`）はタイムゾーン付きの ISO 8601
 - 途中のページや 1 本の本文だけが失敗したときも、その媒体の全体を失敗とし、記事を 1 件も返さない。
 - どちらも、1 件の要求は応答の最後まで含めて 30 秒で打ち切る。要求の間隔は 1 秒以上空ける。
   User-Agent は `tech-blog-wordcloud (+https://github.com/kishimin/tech-blog-wordcloud)` とする。
-- 一覧をたどるあいだに記事が増えると、同じ記事が次のページにもう一度出る。同じ記事は最初の 1 件だけを使う。
-- Zenn の `next_page` が今のページより大きくないときは、終わらない繰り返しになるので、想定と違う形として扱う。
+- 一覧はどちらも `page=1` から始める。一覧をたどるあいだに記事が増えると、同じ記事（Qiita の `id`、Zenn の `slug` が同じもの）が
+  次のページにもう一度出る。最初の 1 件だけを使う。
+- Zenn の `next_page` が今のページより大きくない、または `articles` が空なのに `next_page` が `null` ではないときは、
+  終わらない繰り返しになりうるので、想定と違う形として扱う。
 - 転送（3xx）はたどらず、200 以外として扱う。
 - 間隔は要求の開始から次の要求の開始までで測る。時間がかかるのは Zenn の本文で、300 本なら約 5 分である。
   残りの約 5 分を依存の導入・解析・登録に充て、解析全体を 10 分以内に収める（NFR-6）。媒体どうしは並行して取得する。
@@ -144,7 +147,7 @@ async def fetch_articles(accounts: Accounts, *, transport: httpx.AsyncBaseTransp
 
 - `Accounts(qiita_user_id: str, zenn_username: str)`。空文字は未設定である。
 - `Fetched(articles: tuple[Article, ...], failed_sources: tuple[str, ...])`。`failed_sources` は `qiita`・`zenn` の順に並べる。
-- `Article(source, source_id, title, url, published_at, html)`。`source` は `qiita` か `zenn`、`published_at` はタイムゾーン付きの `datetime`、
+- `Article(source, source_id, title, url, published_at, html)`。`source` は `qiita` か `zenn`、`source_id` は Qiita の `id` か Zenn の `slug`、`published_at` はタイムゾーン付きの `datetime`、
   `html` は媒体が返した本文である。Zenn の `url` は一覧の `path` の前に `https://zenn.dev` を付ける。公開日時は Qiita の `created_at`、Zenn の `published_at` を使う。
 - テストは `transport` を差し替え、媒体へ接続しない。待ち時間と期限は asyncio のイベントループの時計だけで測るので、
   テストは時計の進むループを使い、実際には待たずに 30 秒と 1 秒を確かめる。時間を変える設定は作らない。
@@ -171,7 +174,8 @@ HTML から次の要素を取り除いてから、文字列を取り出す。要
 テストのフィクスチャは、同じ形に創作した文章を入れて作る。
 
 - Qiita のインラインの数式には印となる要素が無く、`$…$` の文字のまま返る（`<span>` に入ることも、段落にそのまま入ることもある）。
-  開く `$` の直後と閉じる `$` の直前が空白ではなく、閉じる `$` の直後が数字ではないものだけを数式とみなす。
+  `$$…$$` は中身が空でなければ数式とみなす。`$…$` は、開く `$` の直後と閉じる `$` の直前が空白ではなく、
+  閉じる `$` の直後が数字ではないものだけを数式とみなす。
   「$100 と $200」のような金額を消さないためである。Zenn は数式を必ず `embed-katex` にするので、`$` を数式とみなさない。
 - URL は、`http://`・`https://` から、空白か ASCII 以外の文字の手前までとする。`https://example.com を参照` も `https://example.comを参照` も「を参照」が残る。
 - Zenn の埋め込みは、`span.embed-block` の後ろに URL を文字列とする非表示の `<a>` を伴う。これは URL として除く。
