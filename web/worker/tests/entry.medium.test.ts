@@ -16,11 +16,17 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const GITHUB_JWKS =
   "https://token.actions.githubusercontent.com/.well-known/jwks";
 
+const NOW = "2026-03-10T18:00:00Z";
+
 const pool = new HarnessPool();
 let api: Harness;
 
+// The entry reads the system clock, so the system clock is what the tests fix. It is fixed
+// only after D1 has started, because Miniflare refuses a clock before its compatibility date.
 beforeEach(async () => {
-  api = await pool.start(new Date().toISOString());
+  api = await pool.start(NOW);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
 });
 
 afterEach(() => {
@@ -70,7 +76,7 @@ describe("the production entry", () => {
     expect(await response.json()).toEqual({ units: [], analyzedAt: null });
   });
 
-  it("verifies the token against the key set that GitHub publishes, by the real clock", async () => {
+  it("verifies the token against the key set that GitHub publishes, by the system clock", async () => {
     const requested = stubGithubKeys();
     const entry = await loadEntry();
     const token = await api.token();
@@ -86,12 +92,12 @@ describe("the production entry", () => {
     expect(requested).toEqual([GITHUB_JWKS]);
   });
 
-  it("refuses a token that is already expired by the real clock", async () => {
+  it("refuses a token that is already expired by the system clock", async () => {
     stubGithubKeys();
     const entry = await loadEntry();
     const token = await new SignJWT({ ...VALID_CLAIMS })
       .setProtectedHeader({ alg: "RS256", kid: "test-key" })
-      .setExpirationTime(new Date(Date.now() - 60_000))
+      .setExpirationTime(new Date(api.now.getTime() - 60_000))
       .sign(api.keys.trusted);
 
     const response = await entry.fetch(
@@ -116,9 +122,9 @@ describe("the production entry", () => {
     expect(response.status).toBe(401);
     expect(requested).toEqual([]);
   });
-  it("starts the daily run when the real clock passes 6:00 JST, and records that time", async () => {
+
+  it("starts the daily run when the system clock passes 6:00 JST, and records that time", async () => {
     stubGithubKeys();
-    vi.useFakeTimers({ toFake: ["Date"] });
     const entry = await loadEntry();
     const claim = async () =>
       entry.fetch(
