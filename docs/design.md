@@ -196,12 +196,12 @@ HTML から次の要素を取り除いてから、文字列を取り出す。要
 - ユーザー辞書は、D1 の `user_dictionary` から CSV を作り、SudachiPy のユーザー辞書のビルド機能でバイナリにして読み込む。
   CSV は SudachiDict の [V1 形式](https://github.com/WorksApplications/Sudachi/blob/develop/docs/user_dict_v1.md)にする
   （2026-12-19 に SudachiPy 0.7.0 と SudachiDict-core 20261015 で確かめた）。
-  - 1 行目にヘッダーを置く。列は `IndexForm,LeftId,RightId,Cost,Headword,POS1,POS2,POS3,POS4,POS5,POS6,ReadingForm,NormalizedForm,DictionaryForm,SplitA,SplitB,WordStructure`。
+  - 1 行目にヘッダーを置く。列は `IndexForm,LeftId,RightId,Cost,Headword,POS1,POS2,POS3,POS4,POS5,POS6,ReadingForm,NormalizedForm,DictionaryForm,SplitA,SplitB,WordStructure,UserData`。
   - 品詞は `名詞,固有名詞,一般,*,*,*`（`proper`、連接 ID 4786）か `名詞,普通名詞,一般,*,*,*`（`common`、連接 ID 5146）。コストは自動推定の `-32768` とする。
   - `IndexForm` は表層形を SudachiPy の `TextNormalizer` に通した形にする。Sudachi は文章を正規化してから辞書を引くので、
     通さないと大文字や全角を含む語が一致しない。そのため、大文字と小文字、全角と半角は区別しない。
   - 数えるときの語は、登録した `normalizedForm` そのものである。CSV の `NormalizedForm` はカンマを含むと別の語への参照と解釈され、
-    ビルドが失敗する。カンマを含む正規化形も数えられるようにする。
+    ビルドが失敗する。そのため `NormalizedForm` は空にし、`UserData` に入れた値を `Morpheme.user_data()` で読む。
   - 語が 0 件の CSV はビルドできない。登録が無いときはユーザー辞書を作らない。
 - Sudachi が 1 度に受け取る文章は 49,149 バイトまでである。抽出した文章の行ごとに渡し、それより長い行は分けて渡す。
 - 語の判定:
