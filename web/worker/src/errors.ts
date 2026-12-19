@@ -35,3 +35,6 @@ export function errorResponse(error: ApiError): Response {
 
 export const notFound = (): ApiError =>
   new ApiError(404, "not_found", "not found");
+
+export const runNotInProgress = (): ApiError =>
+  new ApiError(409, "conflict", "the run does not exist or is not in progress");

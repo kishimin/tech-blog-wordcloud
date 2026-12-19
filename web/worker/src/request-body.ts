@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { readBoundedText } from "./bounded-text";
 import { ApiError } from "./errors";
+import { issueMessage } from "./issue-message";
 
 const invalid = (message: string): ApiError =>
   new ApiError(400, "validation_failed", message);
@@ -31,8 +32,7 @@ export async function readJson<Schema extends z.ZodType>(
   }
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
-    const path = parsed.error.issues[0]?.path.map(String).join(".") ?? "";
-    throw invalid(`${path === "" ? "body" : path} is invalid`);
+    throw invalid(issueMessage(parsed.error));
   }
   return parsed.data;
 }

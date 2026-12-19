@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { loadAnalysisConfig } from "./analysis-config";
 import { claimRun, finishRun } from "./analysis-runs";
-import { ApiError, jsonResponse } from "./errors";
+import { ApiError, jsonResponse, runNotInProgress } from "./errors";
 import { oidcAuth } from "./oidc";
 import { readJson, readText } from "./request-body";
 import { parseResults } from "./results";
@@ -33,11 +33,7 @@ export function internalRoutes({ now, jwks }: AppOptions): Hono<AppEnv> {
     const { status } = await readJson(c.req.raw, finishBody);
     const runId = Number(c.req.param("runId"));
     if (!(await finishRun(c.env.DB, runId, status, now()))) {
-      throw new ApiError(
-        409,
-        "conflict",
-        "the run does not exist or is not in progress",
-      );
+      throw runNotInProgress();
     }
     return c.body(null, 204);
   });
@@ -47,11 +43,7 @@ export function internalRoutes({ now, jwks }: AppOptions): Hono<AppEnv> {
       throw new ApiError(400, "validation_failed", parsed.message);
     }
     if (!(await replaceResults(c.env.DB, parsed.results))) {
-      throw new ApiError(
-        409,
-        "conflict",
-        "the run does not exist or is not in progress",
-      );
+      throw runNotInProgress();
     }
     return c.body(null, 204);
   });

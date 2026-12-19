@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { issueMessage } from "./issue-message";
 import { sortWords } from "./words";
 import type { Word } from "./words";
 
@@ -126,13 +127,6 @@ function violation(body: z.infer<typeof bodySchema>): string | undefined {
   return undefined;
 }
 
-/** Messages name the field and the rule, and never repeat a value of the body. */
-function describe(error: z.ZodError): string {
-  const [issue] = error.issues;
-  const path = issue?.path.map(String).join(".") ?? "";
-  return `${path === "" ? "body" : path}: ${issue?.code ?? "invalid"}`;
-}
-
 /** Checks a `PUT /api/internal/results` body against docs/api-design.md. */
 export function parseResults(text: string): ParsedResults {
   let json: unknown;
@@ -143,7 +137,7 @@ export function parseResults(text: string): ParsedResults {
   }
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return { ok: false, message: describe(parsed.error) };
+    return { ok: false, message: issueMessage(parsed.error) };
   }
   const body = parsed.data;
   const broken = violation(body);

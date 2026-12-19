@@ -56,7 +56,8 @@ export async function claimRun(
       "SELECT run_id, reason FROM analysis_runs WHERE status = 'in_progress' ORDER BY id",
     ),
   ]);
-  const [first] = handedOver.parse(handed?.results);
+  const rows = handedOver.parse(handed?.results);
+  const [first] = rows;
   if (taken?.meta.changes === 0 || first === undefined) {
     return undefined;
   }
