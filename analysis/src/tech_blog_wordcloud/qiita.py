@@ -1,9 +1,7 @@
 """Fetch the public articles of a Qiita user (docs/design.md 4.1)."""
 
-import httpx
-
 from tech_blog_wordcloud.article_model import Article
-from tech_blog_wordcloud.media_http import get_json, path_segment
+from tech_blog_wordcloud.media_http import PacedClient, path_segment
 from tech_blog_wordcloud.media_json import (
     as_array,
     as_object,
@@ -16,16 +14,14 @@ SOURCE = "qiita"
 _PAGE_SIZE = 100
 
 
-async def fetch_qiita(client: httpx.AsyncClient, user_id: str) -> list[Article]:
+async def fetch_qiita(client: PacedClient, user_id: str) -> list[Article]:
     """Return every public article, following the pages to the last."""
     url = f"https://qiita.com/api/v2/users/{path_segment(user_id)}/items"
     articles: dict[str, Article] = {}
     page = 1
     while True:
         items = as_array(
-            await get_json(
-                client, url, {"page": str(page), "per_page": str(_PAGE_SIZE)}
-            )
+            await client.get_json(url, {"page": str(page), "per_page": str(_PAGE_SIZE)})
         )
         for item in items:
             fields = as_object(item)
