@@ -25,6 +25,8 @@ ENTRIES = (
     DictionaryEntry("Kumo Memo", "クモメモ", "Kumo Memo", "proper"),
     DictionaryEntry("庭園手帳", "テイエンテチョウ", "庭園ノート", "common"),
     DictionaryEntry("夕霧帳", "ユウギリチョウ", "夕霧\r\n帳", "proper"),
+    DictionaryEntry("雨音帳", "アマオトチョウ", "\\u0041\\u0042", "proper"),
+    DictionaryEntry("月影帳", "ツキカゲチョウ", "1.1.1.1", "proper"),
 )
 
 
@@ -52,6 +54,19 @@ def test_inflections_and_spellings_are_counted_under_their_normalized_form(
     counts = count_words(plain, "昨日は走った。今日も走る。", RULES)
 
     assert counts == Counter({"走る": 2, "昨日": 1, "今日": 1})
+
+
+def test_an_auxiliary_verb_counts_only_when_the_settings_include_it(
+    plain: Tokenizer,
+) -> None:
+    """ます and です are longer than one hiragana, so only their kind drops them."""
+    text = "猫が走ります。猫です。"
+    with_auxiliaries = WordRules(RULES.included_pos | {"助動詞"}, frozenset())
+
+    assert count_words(plain, text, RULES) == Counter({"猫": 2, "走る": 1})
+    assert count_words(plain, text, with_auxiliaries) == Counter(
+        {"猫": 2, "走る": 1, "ます": 1, "です": 1}
+    )
 
 
 def test_every_line_of_the_text_is_counted(plain: Tokenizer) -> None:
@@ -98,6 +113,7 @@ def test_the_rules_of_the_settings_apply(plain: Tokenizer) -> None:
         ),
         pytest.param("猫が庭園手帳を眺める。", "庭園ノート", id="another-form"),
         pytest.param("猫が夕霧帳を眺める。", "夕霧\r\n帳", id="line-break"),
+        pytest.param("猫が雨音帳を眺める。", "\\u0041\\u0042", id="like-an-escape"),
     ],
 )
 def test_a_registered_word_is_counted_whole_under_its_registered_form(
@@ -107,6 +123,15 @@ def test_a_registered_word_is_counted_whole_under_its_registered_form(
     counts = count_words(with_entries, sentence, RULES)
 
     assert counts == Counter({"猫": 1, registered: 1, "眺める": 1})
+
+
+def test_a_registered_form_without_a_letter_is_not_counted(
+    with_entries: Tokenizer,
+) -> None:
+    """The shape of a word is judged for the owner's words like for any other."""
+    counts = count_words(with_entries, "猫が月影帳を眺める。", RULES)
+
+    assert counts == Counter({"猫": 1, "眺める": 1})
 
 
 def test_a_registered_word_is_a_noun_for_the_parts_of_speech(

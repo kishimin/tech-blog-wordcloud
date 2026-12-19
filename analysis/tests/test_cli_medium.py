@@ -34,6 +34,22 @@ def test_an_expected_failure_exits_with_1() -> None:
     assert main(ARGV, environ=ENVIRON, transport=site) == 1
 
 
+def test_the_reason_of_a_failure_is_written_to_the_standard_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The log of the job is all that is left of it."""
+    # pytest has handlers of its own, beside which the program would add none.
+    monkeypatch.setattr(logging.getLogger(), "handlers", [])
+    site = Site(config=NO_ACCOUNT, replies={"config": answer_with(500)})
+
+    main(ARGV, environ=ENVIRON, transport=site)
+
+    assert capsys.readouterr().err == (
+        "WARNING tech_blog_wordcloud.analyze: the analysis failed: "
+        f"GET {WORKER}/api/internal/analysis-config: unexpected status 500\n"
+    )
+
+
 def test_the_job_environment_is_read_when_none_is_given(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

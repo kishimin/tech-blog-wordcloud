@@ -104,7 +104,6 @@ def test_the_index_form_is_the_normalized_surface_and_the_headword_is_not() -> N
         "行\n改め",
         "行\r\n改め",
         " 前後の空白 ",
-        "斜線/と\\逆",
         "\uff41\uff42\uff43 \uff21\uff22\uff23",
         "😀",
     ],
@@ -119,6 +118,18 @@ def test_the_registered_form_is_kept_exactly_in_the_user_data_column(
 
     assert row["UserData"] == normalized
     assert row["NormalizedForm"] == ""
+
+
+def test_a_backslash_is_escaped_because_sudachi_reads_it_as_an_escape() -> None:
+    """Left alone, a form like \\u0041 would be registered as the letter A."""
+    entry = DictionaryEntry("\\猫", "\\ネコ", "\\u0041", "proper")
+
+    (row,) = _rows(dictionary_csv([entry], _identity))
+
+    assert row["IndexForm"] == r"\u005c猫"
+    assert row["Headword"] == r"\u005c猫"
+    assert row["ReadingForm"] == r"\u005cネコ"
+    assert row["UserData"] == r"\u005cu0041"
 
 
 def test_the_entries_keep_their_order() -> None:

@@ -19,8 +19,9 @@ ISSUER_PATH = "/job-7f3a/idtoken"
 ISSUER = f"https://issuer.example.test{ISSUER_PATH}?api-version=2.0"
 PERMISSION = "made-up-permission"
 ISSUER_HOST = "https://issuer.example.test"
-REFUSED = "the request failed: ConnectError('connection refused')"
-TIMED_OUT = "the request failed: TimeoutError()"
+REFUSED = "the request failed: ConnectError"
+TIMED_OUT = "the request failed: TimeoutError"
+GARBLED = "the request failed: RemoteProtocolError"
 NO_IDENTITY = "the answer holds no identity"
 ENVIRON = {
     "ACTIONS_ID_TOKEN_REQUEST_URL": ISSUER,
@@ -64,6 +65,12 @@ def _after(seconds: float, then: Answer) -> Answer:
 async def _refused(request: httpx.Request) -> httpx.Response:
     message = "connection refused"
     raise httpx.ConnectError(message, request=request)
+
+
+async def _garbled(request: httpx.Request) -> httpx.Response:
+    # What httpx says about an answer that is not HTTP quotes the answer.
+    message = "illegal status line: bytearray(b'SECRET-BODY')"
+    raise httpx.RemoteProtocolError(message, request=request)
 
 
 class World:
@@ -221,6 +228,7 @@ def test_the_results_are_accepted_with_200_and_with_204(status: int) -> None:
         pytest.param(_status(409), "unexpected status 409", id="conflict"),
         pytest.param(_status(500), "unexpected status 500", id="server-error"),
         pytest.param(_refused, REFUSED, id="no-connection"),
+        pytest.param(_garbled, GARBLED, id="not-http"),
         pytest.param(_after(60.1, _status(204)), TIMED_OUT, id="silent-too-long"),
     ],
 )
@@ -243,6 +251,7 @@ def test_the_results_that_are_not_accepted_fail_with_the_reason_and_the_address(
         pytest.param(_status(302), "unexpected status 302", id="redirect"),
         pytest.param(_status(500), "unexpected status 500", id="server-error"),
         pytest.param(_refused, REFUSED, id="no-connection"),
+        pytest.param(_garbled, GARBLED, id="not-http"),
         pytest.param(_after(60.1, _json(CONFIG)), TIMED_OUT, id="silent-too-long"),
     ],
 )
@@ -287,7 +296,7 @@ def test_a_trickling_body_counts_for_the_limit_too() -> None:
 
         return httpx.Response(200, stream=Slow())
 
-    with pytest.raises(RequestFailedError, match=r"TimeoutError\(\)$"):
+    with pytest.raises(RequestFailedError, match="TimeoutError$"):
         _ask(World(config=slow_body), lambda worker: worker.analysis_config())
 
 
@@ -300,6 +309,7 @@ def test_a_trickling_body_counts_for_the_limit_too() -> None:
         pytest.param(_status(500), "unexpected status 500", id="server-error"),
         pytest.param(_status(302), "unexpected status 302", id="redirect"),
         pytest.param(_refused, REFUSED, id="no-connection"),
+        pytest.param(_garbled, GARBLED, id="not-http"),
         pytest.param(_after(60.1, _json({"value": "x"})), TIMED_OUT, id="silent"),
         pytest.param(_json({"count": 1}), NO_IDENTITY, id="no-value"),
         pytest.param(_json({"value": 7}), NO_IDENTITY, id="value-of-a-number"),

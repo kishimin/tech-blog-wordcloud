@@ -136,6 +136,17 @@ def test_a_medium_that_failed_is_listed_and_the_other_one_is_registered() -> Non
     assert [article["source"] for article in articles_of(body)] == ["qiita"]
 
 
+def test_a_failed_medium_beside_one_without_articles_registers_no_unit() -> None:
+    """The units are made of what could be fetched, which here is nothing."""
+    site = Site(zenn={"朝の庭": BODY}, replies={"zenn-list": answer_with(503)})
+
+    assert _run(site) == SUCCESS
+
+    (body,) = site.registered
+    assert body["failedSources"] == ["zenn"]
+    assert (body["articles"], body["units"]) == ([], [])
+
+
 @pytest.mark.parametrize(
     ("settings_answer", "asked"),
     [
@@ -198,6 +209,21 @@ def test_results_that_are_not_accepted_fail_the_analysis_after_one_attempt(
     assert site.names().count("results") == 1
     assert _messages(caplog) == [
         f"the analysis failed: PUT {WORKER}/api/internal/results: unexpected status 409"
+    ]
+
+
+def test_a_user_dictionary_that_cannot_be_built_fails_the_analysis(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The owner's words are data, so refusing them is not a bug of the program."""
+    broken = {"surface": "", "reading": "ヨミ", "normalizedForm": "語", "pos": "proper"}
+    site = Site(config=settings(user_dictionary=(broken,)), qiita={TITLE: BODY})
+
+    assert _run(site) == FAILURE
+
+    assert site.registered == []
+    assert _messages(caplog) == [
+        "the analysis failed: the user dictionary could not be built (exit code 1)"
     ]
 
 

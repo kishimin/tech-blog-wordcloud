@@ -30,6 +30,7 @@ def settings(
     zenn: str = ZENN_USER,
     included_pos: tuple[str, ...] = ("名詞", "動詞"),
     excluded_words: tuple[str, ...] = (),
+    user_dictionary: tuple[dict[str, str], ...] = (),
 ) -> dict[str, object]:
     """Return the answer of `GET /api/internal/analysis-config`."""
     return {
@@ -37,7 +38,7 @@ def settings(
         "zennUsername": zenn,
         "includedPos": list(included_pos),
         "excludedWords": list(excluded_words),
-        "userDictionary": [],
+        "userDictionary": list(user_dictionary),
     }
 
 
@@ -103,7 +104,11 @@ class Site(httpx.AsyncBaseTransport):
         }
         if host in names:
             return names[host]
-        return "results" if path.endswith("/results") else "config"
+        parts = {
+            f"{WORKER}/api/internal/analysis-config": "config",
+            f"{WORKER}/api/internal/results": "results",
+        }
+        return parts[str(request.url)]
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         """Answer a request of the design, and fail any other."""
