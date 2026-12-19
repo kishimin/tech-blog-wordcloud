@@ -39,6 +39,10 @@ export interface UnitListing {
 }
 
 /**
+ * The key of an article unit is `<source>:<sourceId>`. It is split here, and not joined as one
+ * concatenated expression, because only the two columns can use the index of
+ * UNIQUE (source, source_id): the expression made D1 read every article for every unit.
+ *
  * The all unit, the sources, the years (newest first), then the articles (newest first).
  * Ties fall back to the key, so that the order never depends on how D1 happens to scan.
  */
@@ -48,7 +52,9 @@ export async function listUnits(db: D1Database): Promise<UnitListing> {
       `SELECT c.unit_type, c.unit_key, c.label, c.article_count, a.url, a.published_at
        FROM clouds c
        LEFT JOIN articles a
-         ON c.unit_type = 'article' AND a.source || ':' || a.source_id = c.unit_key
+         ON c.unit_type = 'article'
+        AND a.source = substr(c.unit_key, 1, instr(c.unit_key, ':') - 1)
+        AND a.source_id = substr(c.unit_key, instr(c.unit_key, ':') + 1)
        ORDER BY CASE c.unit_type WHEN 'all' THEN 0 WHEN 'source' THEN 1 WHEN 'year' THEN 2 ELSE 3 END,
                 CASE WHEN c.unit_type = 'article' THEN a.published_at END DESC,
                 CASE WHEN c.unit_type = 'year' THEN c.unit_key END DESC,
