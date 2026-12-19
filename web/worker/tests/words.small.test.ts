@@ -4,9 +4,17 @@ import type { Word } from "../src/words";
 
 describe("sortWords", () => {
   it("puts the more frequent word first", () => {
-    const words: Word[] = [["稀", 1], ["頻", 5], ["中", 3]];
+    const words: Word[] = [
+      ["稀", 1],
+      ["頻", 5],
+      ["中", 3],
+    ];
 
-    expect(sortWords(words)).toEqual([["頻", 5], ["中", 3], ["稀", 1]]);
+    expect(sortWords(words)).toEqual([
+      ["頻", 5],
+      ["中", 3],
+      ["稀", 1],
+    ]);
   });
 
   it("orders words of the same frequency by code point", () => {
@@ -34,10 +42,16 @@ describe("sortWords", () => {
   });
 
   it("does not change the list it is given", () => {
-    const words: Word[] = [["b", 1], ["a", 2]];
+    const words: Word[] = [
+      ["b", 1],
+      ["a", 2],
+    ];
 
     sortWords(words);
 
-    expect(words).toEqual([["b", 1], ["a", 2]]);
+    expect(words).toEqual([
+      ["b", 1],
+      ["a", 2],
+    ]);
   });
 });

@@ -67,10 +67,12 @@ describe("readBoundedText", () => {
       },
     });
 
-    const read = await readBoundedText(
-      requestOf(body, { "Content-Length": "5" }),
-      4,
-    );
+    const request = requestOf(body, { "Content-Length": "5" });
+    // Building a Request may prime its stream.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    pulled = false;
+
+    const read = await readBoundedText(request, 4);
 
     expect(read).toEqual({ ok: false });
     expect(pulled).toBe(false);
@@ -93,7 +95,10 @@ describe("readBoundedText", () => {
     const bytes = encode("あ");
     const request = requestOf(streamOf(bytes.slice(0, 1), bytes.slice(1)));
 
-    expect(await readBoundedText(request, 10)).toEqual({ ok: true, text: "あ" });
+    expect(await readBoundedText(request, 10)).toEqual({
+      ok: true,
+      text: "あ",
+    });
   });
 
   it("refuses bytes that are not UTF-8", async () => {
