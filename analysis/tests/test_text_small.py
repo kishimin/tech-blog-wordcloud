@@ -323,6 +323,11 @@ def test_a_url_with_dollar_signs_is_removed_whole_before_formulas_are_looked_for
     assert _lines(html, source=QIITA) == ["前", "中", "後 $"]
 
 
+def test_a_removed_formula_does_not_let_the_text_around_it_form_another() -> None:
+    """The two halves left by a formula are separate lines, so they cannot close."""
+    assert _lines("<p>$a $$b$$ c$</p>", source=QIITA) == ["$a", "c$"]
+
+
 # --- long inputs
 
 
