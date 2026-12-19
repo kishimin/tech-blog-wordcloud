@@ -2,9 +2,13 @@
 
 from datetime import UTC, datetime, timedelta, timezone
 
+import httpx
 import pytest
 
 from tech_blog_wordcloud.articles import Article
+from tech_blog_wordcloud.media_http import PacedClient
+from tech_blog_wordcloud.media_json import MediaFailedError
+from tech_blog_wordcloud.zenn import fetch_zenn
 from tests.fake_media import (
     USER_AGENT,
     ZENN_HOST,
@@ -20,6 +24,7 @@ from tests.fake_media import (
     zenn_entry,
     zenn_list_url,
 )
+from tests.fast_forward_clock import run_fast_forward
 
 JST = timezone(timedelta(hours=9))
 
@@ -458,3 +463,18 @@ def test_the_project_is_named_in_the_user_agent() -> None:
 
     assert len(media.seen) == 4
     assert {seen.user_agent for seen in media.seen} == {USER_AGENT}
+
+
+def test_a_list_that_does_not_end_fails_and_says_so() -> None:
+    """The reason is the list, not the transport or the shape of one entry."""
+    media = FakeMedia()
+    media.serve(zenn_list_url(), _list_payload(["a"], 1), **_list_query(1))
+
+    async def run() -> list[Article]:
+        async with httpx.AsyncClient(
+            transport=media, timeout=httpx.Timeout(None)
+        ) as client:
+            return await fetch_zenn(PacedClient(client), ZENN_USER)
+
+    with pytest.raises(MediaFailedError, match="the list does not come to an end"):
+        run_fast_forward(run())
