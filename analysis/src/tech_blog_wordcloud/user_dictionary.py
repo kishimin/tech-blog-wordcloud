@@ -51,12 +51,13 @@ class DictionaryEntry:
 def dictionary_csv(
     entries: Sequence[DictionaryEntry], normalize: Callable[[str], str]
 ) -> str:
-    """Return the CSV of the entries, in the order they are given.
+    r"""Return the CSV of the entries, in the order they are given.
 
     The index form is the surface as Sudachi normalizes a text before it looks a word
     up. The registered normalized form goes into the user data, never into the
     NormalizedForm column: that column reads a comma as the start of a reference to
-    another word.
+    another word. Backslashes are escaped, because Sudachi reads \uXXXX in any column
+    as the character it names.
     """
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n")
@@ -65,25 +66,29 @@ def dictionary_csv(
     return buffer.getvalue()
 
 
+def _escaped(text: str) -> str:
+    return text.replace("\\", r"\u005c")
+
+
 def _row_of(entry: DictionaryEntry, normalize: Callable[[str], str]) -> list[str]:
     connection_id, detail = _PROPER if entry.pos == "proper" else _COMMON
     return [
-        normalize(entry.surface),
+        _escaped(normalize(entry.surface)),
         connection_id,
         connection_id,
         _ESTIMATED_COST,
-        entry.surface,
+        _escaped(entry.surface),
         "名詞",
         detail,
         "一般",
         "*",
         "*",
         "*",
-        entry.reading,
+        _escaped(entry.reading),
         "",
         "",
         "",
         "",
         "",
-        entry.normalized_form,
+        _escaped(entry.normalized_form),
     ]

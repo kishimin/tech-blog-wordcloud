@@ -296,7 +296,7 @@ def test_a_trickling_body_counts_for_the_limit_too() -> None:
 
         return httpx.Response(200, stream=Slow())
 
-    with pytest.raises(RequestFailedError, match="TimeoutError$"):
+    with pytest.raises(RequestFailedError, match=r"TimeoutError$"):
         _ask(World(config=slow_body), lambda worker: worker.analysis_config())
 
 

@@ -14,7 +14,7 @@ from tech_blog_wordcloud.bounded_request import RequestFailedError
 from tech_blog_wordcloud.qiita import SOURCE as QIITA
 from tech_blog_wordcloud.registration import registration_body
 from tech_blog_wordcloud.text import extract_text
-from tech_blog_wordcloud.tokenizer import open_tokenizer
+from tech_blog_wordcloud.tokenizer import UserDictionaryBuildError, open_tokenizer
 from tech_blog_wordcloud.word_counter import count_words
 from tech_blog_wordcloud.word_rules import WordRules
 from tech_blog_wordcloud.worker_api import WorkerClient
@@ -47,7 +47,7 @@ async def analyze(
         worker = WorkerClient(client, worker_url, environ)
         try:
             return await _analyze(run_id, worker, transport)
-        except RequestFailedError as error:
+        except (RequestFailedError, UserDictionaryBuildError) as error:
             _LOG.warning("the analysis failed: %s", error)
             return FAILURE
 

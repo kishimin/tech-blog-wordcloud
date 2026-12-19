@@ -49,7 +49,9 @@ async def send(
                 endpoint.method, endpoint.url, headers=headers, json=json
             )
     except (httpx.RequestError, TimeoutError) as error:
-        message = f"{endpoint.method} {endpoint.target}: the request failed: {error!r}"
+        # Only the type: httpx quotes a malformed answer or header in its message.
+        reason = type(error).__name__
+        message = f"{endpoint.method} {endpoint.target}: the request failed: {reason}"
         raise RequestFailedError(message) from error
     if response.status_code not in endpoint.accepted:
         message = (

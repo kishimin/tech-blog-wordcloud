@@ -121,7 +121,7 @@ def test_the_registered_form_is_kept_exactly_in_the_user_data_column(
 
 
 def test_a_backslash_is_escaped_because_sudachi_reads_it_as_an_escape() -> None:
-    """Left alone, a form like \\u0041 would be registered as the letter A."""
+    r"""Left alone, a form like \u0041 would be registered as the letter A."""
     entry = DictionaryEntry("\\猫", "\\ネコ", "\\u0041", "proper")
 
     (row,) = _rows(dictionary_csv([entry], _identity))
