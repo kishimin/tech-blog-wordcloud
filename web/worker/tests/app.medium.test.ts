@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { HarnessPool } from "./support/harness";
 import type { Harness } from "./support/harness";
 
@@ -9,6 +17,10 @@ let api: Harness;
 
 beforeEach(async () => {
   api = await pool.start("2026-03-10T18:00:00Z");
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 afterAll(async () => {
@@ -57,5 +69,27 @@ describe("errors outside the endpoints", () => {
     expect(reply.body).toEqual({
       error: { code: "internal_error", message: "internal error" },
     });
+  });
+
+  it("logs the kind of an unexpected failure, and nothing of what it says", async () => {
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const failing = () => {
+      throw new RangeError("secret detail of the failure");
+    };
+    const authorization = `Bearer ${await api.token()}`;
+
+    await api.send(
+      "GET",
+      "/api/internal/analysis-config",
+      { authorization },
+      { DB: { prepare: failing, batch: failing } },
+    );
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    const text = JSON.stringify(logged.mock.calls);
+    expect(text).toContain("RangeError");
+    expect(text).not.toContain("secret detail");
   });
 });
