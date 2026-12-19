@@ -547,6 +547,22 @@ def test_an_answer_that_does_not_end_within_30_seconds_fails_its_medium(
         assert fetched.failed_sources == ("zenn",)
 
 
+def test_no_limit_of_the_client_cuts_a_request_off_before_30_seconds() -> None:
+    """Connecting, reading, writing and waiting for a connection are all left free."""
+    media = FakeMedia()
+    _serve_both(media)
+
+    fetch(media, qiita_user_id=QIITA_USER, zenn_username=ZENN_USER)
+
+    limits = {
+        (seen.host, name): limit
+        for seen in media.seen
+        for name, limit in seen.timeouts.items()
+    }
+    assert {name for _host, name in limits} == {"connect", "read", "write", "pool"}
+    assert all(limit is None or limit >= 30 for limit in limits.values())
+
+
 def test_every_request_has_its_own_30_seconds() -> None:
     """Three answers of 29.9 seconds each are no reason to stop at 30 in all."""
     media = FakeMedia()

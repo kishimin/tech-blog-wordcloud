@@ -19,6 +19,7 @@ from tests.fake_media import (
     connection_refused,
     fetch,
     json_reply,
+    redirect_reply,
     serve_zenn,
     zenn_body,
     zenn_entry,
@@ -104,11 +105,17 @@ def test_the_list_and_each_body_are_asked_with_the_addresses_of_the_design() -> 
 
     _fetch_zenn(media)
 
+    # The order of the parameters is not part of the contract.
     assert sorted(
-        (seen.method, seen.url, tuple(seen.query.items())) for seen in media.seen
+        (seen.method, seen.url, tuple(sorted(seen.query.items())))
+        for seen in media.seen
     ) == sorted(
         [
-            ("GET", f"https://{ZENN_HOST}/api/articles", tuple(_list_query(1).items())),
+            (
+                "GET",
+                f"https://{ZENN_HOST}/api/articles",
+                tuple(sorted(_list_query(1).items())),
+            ),
             ("GET", f"https://{ZENN_HOST}/api/articles/a", ()),
             ("GET", f"https://{ZENN_HOST}/api/articles/b", ()),
         ]
@@ -270,22 +277,27 @@ _WRONG_KINDS: dict[str, object] = {
 }
 _ENTRY_FIELDS = ("slug", "title", "path", "published_at")
 
-# What every endpoint can answer wrongly, whatever it should have answered.
-_UNREADABLE = [
-    pytest.param(connection_refused(), id="no-connection"),
-    *[
-        pytest.param(
-            json_reply({"articles": [], "next_page": None}, status),
-            id=f"status-{status}",
-        )
-        for status in (201, 204, 301, 302, 304, 400, 403, 404, 429, 500, 503)
-    ],
-    pytest.param(bytes_reply(b""), id="empty-body"),
-    pytest.param(bytes_reply(b"not json"), id="text"),
-    pytest.param(bytes_reply(b'{"articles": ['), id="truncated-json"),
-    pytest.param(bytes_reply(b"\xff\xfe\xfa\xfb"), id="not-utf8"),
-    pytest.param(bytes_reply(b"<html></html>"), id="html"),
-]
+
+# What an endpoint can answer wrongly, whatever it should have answered. With the
+# answer that the endpoint would give if the status were 200, so that only the
+# status can make the reply unusable.
+def _unreadable(valid: object) -> list[pytest.ParameterSet]:
+    return [
+        pytest.param(connection_refused(), id="no-connection"),
+        *[
+            pytest.param(json_reply(valid, status), id=f"status-{status}")
+            for status in (201, 204, 301, 302, 304, 400, 403, 404, 429, 500, 503)
+        ],
+        pytest.param(bytes_reply(b""), id="empty-body"),
+        pytest.param(bytes_reply(b"not json"), id="text"),
+        pytest.param(bytes_reply(b'{"articles": ['), id="truncated-json"),
+        pytest.param(bytes_reply(b"\xff\xfe\xfa\xfb"), id="not-utf8"),
+        pytest.param(bytes_reply(b"<html></html>"), id="html"),
+    ]
+
+
+_UNREADABLE = _unreadable({"articles": [], "next_page": None})
+_UNREADABLE_BODY = _unreadable(zenn_body("<p>本文</p>"))
 
 _BAD_LISTS = [
     pytest.param(json_reply(payload), id=f"list-{name}")
@@ -414,7 +426,7 @@ def test_a_list_that_cannot_be_used_fails_zenn_and_loses_the_pages_before_it(
     assert articles == ()
 
 
-@pytest.mark.parametrize("reply", [*_UNREADABLE, *_BAD_BODIES])
+@pytest.mark.parametrize("reply", [*_UNREADABLE_BODY, *_BAD_BODIES])
 @pytest.mark.parametrize("slug", ["a", "b"])
 def test_a_body_that_cannot_be_used_fails_zenn_and_loses_the_other_articles(
     reply: Reply, slug: str
@@ -440,6 +452,20 @@ def test_a_page_without_articles_cannot_be_followed_by_another(next_page: int) -
 
     assert (articles, failed) == ((), ("zenn",))
     assert len(media.seen) == 1
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+def test_a_redirect_is_not_followed_and_fails_zenn(status: int) -> None:
+    """The new address would answer well, and still the redirect is a failure."""
+    media = FakeMedia()
+    moved = f"https://{ZENN_HOST}/api/moved"
+    _answer_list(media, redirect_reply(moved, status))
+    media.serve(moved, _list_payload([], None))
+
+    articles, failed = _fetch_zenn(media)
+
+    assert (articles, failed) == ((), ("zenn",))
+    assert [seen.url for seen in media.seen] == [zenn_list_url()]
 
 
 def test_a_list_that_points_back_to_an_earlier_page_fails_instead_of_looping() -> None:

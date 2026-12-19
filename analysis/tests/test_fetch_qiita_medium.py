@@ -18,6 +18,7 @@ from tests.fake_media import (
     json_reply,
     qiita_item,
     qiita_items_url,
+    redirect_reply,
     serve_qiita,
 )
 
@@ -335,6 +336,25 @@ _FAILURES = [
     *_BAD_FIELDS,
     *_BAD_DATES,
 ]
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+def test_a_redirect_is_not_followed_and_fails_qiita(status: int) -> None:
+    """The new address would answer well, and still the redirect is a failure."""
+    media = FakeMedia()
+    moved = qiita_items_url("moved")
+    media.answer(
+        qiita_items_url(),
+        redirect_reply(f"{moved}?page=1&per_page=100", status),
+        page="1",
+        per_page="100",
+    )
+    media.serve(moved, [qiita_item("a")], page="1", per_page="100")
+
+    articles, failed = _fetch_qiita(media)
+
+    assert (articles, failed) == ((), ("qiita",))
+    assert [seen.url for seen in media.seen] == [qiita_items_url()]
 
 
 @pytest.mark.parametrize("reply", _FAILURES)

@@ -40,6 +40,8 @@ class Seen:
     query: dict[str, str]
     user_agent: str
     started_at: float
+    # The limits httpx passed with the request: connect, read, write and pool.
+    timeouts: dict[str, float | None]
 
     @property
     def host(self) -> str:
@@ -62,6 +64,15 @@ def bytes_reply(content: bytes, status: int = 200) -> Reply:
         return httpx.Response(
             status, headers={"content-type": "application/json"}, content=content
         )
+
+    return reply
+
+
+def redirect_reply(location: str, status: int = 302) -> Reply:
+    """Answer that the page has moved, the way a medium would."""
+
+    async def reply(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, headers={"location": location})
 
     return reply
 
@@ -177,6 +188,7 @@ class FakeMedia(httpx.AsyncBaseTransport):
                 query=query,
                 user_agent=request.headers.get("user-agent", ""),
                 started_at=asyncio.get_running_loop().time(),
+                timeouts=dict(request.extensions.get("timeout", {})),
             )
         )
         reply = self._endpoints.get((url, tuple(sorted(query.items()))))
