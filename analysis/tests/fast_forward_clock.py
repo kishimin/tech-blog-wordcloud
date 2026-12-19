@@ -6,7 +6,8 @@
 # time. The program under test is not replaced.
 #
 # Waiting for something that no timer will wake would block the test run, so it
-# raises instead.
+# raises instead. So does a program that keeps setting timers for longer than any
+# fetching can take, such as a loop over pages that never ends.
 
 import asyncio
 import selectors
@@ -15,6 +16,9 @@ from collections.abc import Coroutine
 # A real machine's monotonic clock is not at zero when a program starts either.
 START = 1000.0
 CLOCK_RESOLUTION = 1e-9
+# Seconds of the loop's time after which a program is taken to be endless. The
+# longest fetching of the tests is 300 articles of Zenn at one second each.
+LONGEST_RUN = 3600.0
 
 
 class NeverFinishedError(AssertionError):
@@ -38,6 +42,9 @@ class _JumpingSelector(selectors.DefaultSelector):
             message = "the program waits for something that never happens"
             raise NeverFinishedError(message)
         self.now += max(timeout, 0)
+        if self.now > START + LONGEST_RUN:
+            message = f"still running after {LONGEST_RUN} s of the loop's time"
+            raise NeverFinishedError(message)
         return ready
 
 
