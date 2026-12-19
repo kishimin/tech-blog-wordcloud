@@ -206,6 +206,9 @@ def test_the_results_are_accepted_with_200_and_with_204(status: int) -> None:
 
     _ask(world, lambda worker: worker.register(BODY))
 
+    (request,) = world.to("wordcloud.example.test")
+    assert json.loads(request.content) == BODY
+
 
 # --- failures
 
@@ -267,6 +270,9 @@ def test_an_answer_within_60_seconds_is_waited_for() -> None:
         await worker.register(BODY)
 
     _ask(world, both)
+
+    asked = [str(request.url) for request in world.to("wordcloud.example.test")]
+    assert asked == [CONFIG_URL, RESULTS_URL]
 
 
 def test_a_trickling_body_counts_for_the_limit_too() -> None:

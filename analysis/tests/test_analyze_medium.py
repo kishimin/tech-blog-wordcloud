@@ -4,7 +4,8 @@
 # built by test_word_counting_medium.py, which keeps the time of this file short.
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, tzinfo
+from types import SimpleNamespace
 
 import pytest
 
@@ -27,10 +28,15 @@ SUCCESS = 0
 FAILURE = 1
 TITLE = "空の庭"
 BODY = "<p>猫が眺める。</p>"
+NOW = datetime(2026, 12, 19, 21, 30, 5, tzinfo=UTC)
 
 
 def _run(site: Site) -> int:
     return run_fast_forward(analyze(RUN_ID, WORKER, environ=ENVIRON, transport=site))
+
+
+def _now(zone: tzinfo) -> datetime:
+    return NOW.astimezone(zone)
 
 
 def _messages(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -46,16 +52,19 @@ def _words_of_all(site: Site) -> object:
 # --- what is asked for, and what is registered
 
 
-def test_the_articles_of_both_media_are_registered_with_the_run_and_the_time() -> None:
+def test_the_articles_of_both_media_are_registered_with_the_run_and_the_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The run is the one given, the time is that of the registration."""
     site = Site(qiita={TITLE: BODY}, zenn={"朝の庭": "<p>庭を走る。</p>"})
-    before = datetime.now(UTC)
+    monkeypatch.setattr(
+        "tech_blog_wordcloud.analyze.datetime", SimpleNamespace(now=_now)
+    )
 
     assert _run(site) == SUCCESS
 
     (body,) = site.registered
-    analyzed_at = datetime.fromisoformat(str(body["analyzedAt"]))
-    assert before - timedelta(seconds=1) <= analyzed_at <= datetime.now(UTC)
+    assert body["analyzedAt"] == "2026-12-19T21:30:05Z"
     assert body["runId"] == RUN_ID
     assert body["failedSources"] == []
     assert [article["title"] for article in articles_of(body)] == [TITLE, "朝の庭"]

@@ -78,8 +78,11 @@ def test_running_the_package_as_a_program_exits_with_the_code_of_the_command(
 
 def test_importing_the_program_runs_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Only running it as the main program starts the analysis."""
-    monkeypatch.setattr("sys.argv", ["tech_blog_wordcloud"])
+    started: list[str] = []
+    monkeypatch.setattr("tech_blog_wordcloud.cli.main", lambda: started.append("main"))
 
     runpy.run_module(
         "tech_blog_wordcloud.__main__", run_name="tech_blog_wordcloud.main"
     )
+
+    assert started == []
