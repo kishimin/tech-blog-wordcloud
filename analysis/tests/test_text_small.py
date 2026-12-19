@@ -1,5 +1,6 @@
 """Take the sentences out of an article's HTML (docs/design.md 4.2)."""
 
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -12,6 +13,8 @@ QIITA = "qiita"
 ZENN = "zenn"
 # A pathological input is as long as an article could ever be, many times over.
 LONG = 100_000
+# Seconds that a scan of such an input may take.
+TIME_LIMIT = 10
 
 
 def _article(html: str, *, source: str = ZENN, title: str = TITLE) -> Article:
@@ -390,17 +393,35 @@ def test_the_words_around_a_br_stay_apart_when_a_formula_is_removed() -> None:
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "lines"),
     [
-        pytest.param("$a" * LONG, id="openings-without-closings"),
-        pytest.param("$a$1" * LONG, id="closings-blocked-by-digits"),
-        pytest.param("$ a " * LONG, id="spaces-after-the-openings"),
-        pytest.param("$$a$" * LONG, id="display-openings"),
-        pytest.param("$" * LONG, id="only-dollar-signs"),
-        pytest.param("http" * LONG, id="schemes-that-never-complete"),
-        pytest.param("http://" * LONG, id="urls-without-a-body"),
+        pytest.param("$a" * LONG, ["a"] * (LONG // 2), id="openings-without-closings"),
+        pytest.param(
+            "$a$1" * LONG,
+            ["$a", *["a"] * (LONG - 2), "a$1"],
+            id="closings-blocked-by-digits",
+        ),
+        pytest.param("$1" * LONG, ["$1" * LONG], id="closings-all-before-digits"),
+        pytest.param(
+            "$ a " * LONG, [("$ a " * LONG).strip()], id="spaces-after-the-openings"
+        ),
+        pytest.param("$$a$" * LONG, ["$a"] * (LONG // 2 - 1), id="display-openings"),
+        pytest.param("$" * LONG, ["$" * LONG], id="only-dollar-signs"),
+        pytest.param("http" * LONG, ["http" * LONG], id="schemes-that-never-complete"),
+        pytest.param("http://" * LONG, [], id="urls-without-a-body"),
     ],
 )
-def test_a_long_line_is_read_in_linear_time(body: str) -> None:
-    """Every input ends in a moment; a quadratic scan would not within the day."""
-    extract_text(_article(f"<p>{body}</p>", source=QIITA))
+def test_a_long_line_is_read_in_linear_time(body: str, lines: list[str]) -> None:
+    """Every input ends in a moment and leaves the right lines.
+
+    The time is the real one, because a quadratic scan is slow in the CPU and no
+    clock of the test could tell. The limit is far above what a linear scan takes
+    (about 0.02 s) and far below what a quadratic one takes (minutes), so a slow
+    machine does not fail it and a regression cannot pass it.
+    """
+    started = time.perf_counter()
+    result = _lines(f"<p>{body}</p>", source=QIITA)
+    elapsed = time.perf_counter() - started
+
+    assert result == lines
+    assert elapsed < TIME_LIMIT
