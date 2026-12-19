@@ -44,7 +44,8 @@ class PacedClient:
             async with asyncio.timeout(_LIMIT):
                 response = await self._client.get(url, params=params)
         except (httpx.RequestError, TimeoutError) as error:
-            message = f"the request failed: {error!r}"
+            # Only the type: httpx quotes a malformed answer in its message.
+            message = f"the request failed: {type(error).__name__}"
             raise MediaFailedError(message) from error
         if response.status_code != _OK:
             message = f"unexpected status {response.status_code}"
