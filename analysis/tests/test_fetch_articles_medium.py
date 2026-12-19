@@ -1,8 +1,10 @@
 """Fetch from both media: who is asked, how fast, how long, and what fails."""
 
 import asyncio
+import logging
 from typing import cast
 
+import httpx
 import pytest
 
 from tech_blog_wordcloud.articles import Accounts, Fetched, fetch_articles
@@ -14,6 +16,7 @@ from tests.fake_media import (
     ZENN_USER,
     FakeMedia,
     Reply,
+    bytes_reply,
     failing_reply,
     fetch,
     json_reply,
@@ -175,6 +178,124 @@ def test_the_failure_of_the_one_does_not_stop_the_requests_of_the_other() -> Non
 
     assert [article.source_id for article in fetched.articles] == ["z1", "z2", "z3"]
     assert fetched.failed_sources == ("qiita",)
+
+
+# --- the reason of a failure is logged
+
+_LOGGER = "tech_blog_wordcloud.articles"
+_QIITA_FIRST_URL = f"{qiita_items_url()}?page=1&per_page=100"
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == _LOGGER and record.levelno == logging.WARNING
+    ]
+
+
+def test_a_failed_medium_is_logged_with_its_name_the_reason_and_the_address(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The log tells which medium failed, why, and which request it was."""
+    media = FakeMedia()
+    _serve_both(media)
+    _fail_qiita(media, json_reply([], 503))
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        fetch(media, qiita_user_id=QIITA_USER, zenn_username=ZENN_USER)
+
+    assert _warnings(caplog) == [
+        f"qiita failed: unexpected status 503 ({_QIITA_FIRST_URL})"
+    ]
+
+
+def test_the_log_names_the_article_whose_body_failed(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A body that cannot be read is told apart from the list by its address."""
+    media = FakeMedia()
+    serve_zenn(media, [zenn_entry("a")], [zenn_entry("b")])
+    media.answer(f"{zenn_list_url()}/b", json_reply({}, 404))
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        fetch(media, zenn_username=ZENN_USER)
+
+    assert _warnings(caplog) == [
+        f"zenn failed: unexpected status 404 ({zenn_list_url()}/b)"
+    ]
+
+
+def test_the_log_tells_a_changed_shape_from_a_failed_request(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The reason of a shape that differs from the design is logged as it is."""
+    media = FakeMedia()
+    _fail_qiita(media, json_reply({"items": []}))
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        fetch(media, qiita_user_id=QIITA_USER)
+
+    assert _warnings(caplog) == [
+        f"qiita failed: an array was expected ({_QIITA_FIRST_URL})"
+    ]
+
+
+def test_the_log_of_a_failed_request_says_what_went_wrong(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A connection that was refused is told apart from a status."""
+    media = FakeMedia()
+    _fail_qiita(media, failing_reply(httpx.ConnectError("refused")))
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        fetch(media, qiita_user_id=QIITA_USER)
+
+    [message] = _warnings(caplog)
+    assert message.startswith("qiita failed: the request failed: ConnectError")
+    assert message.endswith(f"({_QIITA_FIRST_URL})")
+
+
+def test_each_failed_medium_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:
+    """Two failures give two lines, Qiita first."""
+    media = FakeMedia()
+    _serve_both(media)
+    _fail_qiita(media, json_reply({}, 500))
+    _fail_zenn(media, json_reply({}, 500))
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        fetch(media, qiita_user_id=QIITA_USER, zenn_username=ZENN_USER)
+
+    assert [message.split(" ")[0] for message in _warnings(caplog)] == [
+        "qiita",
+        "zenn",
+    ]
+
+
+def test_the_log_does_not_hold_what_the_medium_answered(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The body of an answer is not copied into the log."""
+    media = FakeMedia()
+    _fail_qiita(media, bytes_reply(b"stray-answer-body", 500))
+
+    with caplog.at_level(logging.DEBUG):
+        fetch(media, qiita_user_id=QIITA_USER)
+
+    assert "stray-answer-body" not in caplog.text
+
+
+def test_nothing_is_logged_when_every_medium_answers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A medium that is not set or that answers is not a warning."""
+    media = FakeMedia()
+    _serve_both(media)
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        fetch(media, qiita_user_id=QIITA_USER)
+
+    assert _warnings(caplog) == []
 
 
 # --- a bug is not a failure of a medium
