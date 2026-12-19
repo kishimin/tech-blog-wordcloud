@@ -328,6 +328,64 @@ def test_a_removed_formula_does_not_let_the_text_around_it_form_another() -> Non
     assert _lines("<p>$a $$b$$ c$</p>", source=QIITA) == ["$a", "c$"]
 
 
+# --- formulas that Qiita breaks across lines
+
+
+_MULTI_LINE_DISPLAY = "前<br>\n$$<br>\nx = y<br>\n$$<br>\n後"
+
+
+def test_a_qiita_display_formula_is_left_out_when_br_breaks_it_across_lines() -> None:
+    """Qiita turns each line break of a paragraph into a `br`, formulas included."""
+    assert _lines(f"<p>{_MULTI_LINE_DISPLAY}</p>", source=QIITA) == ["前", "後"]
+
+
+def test_a_br_inside_a_display_formula_may_stand_beside_another_element() -> None:
+    """An inline element between the lines does not stop the formula from closing."""
+    html = "<p>前<br>$$<br><strong>x</strong><br>$$<br>後</p>"
+
+    assert _lines(html, source=QIITA) == ["前", "後"]
+
+
+def test_zenn_leaves_the_dollar_signs_around_a_br_as_text() -> None:
+    """Zenn has no formula in the text, so nothing joins the lines of a paragraph."""
+    assert _lines(f"<p>{_MULTI_LINE_DISPLAY}</p>", source=ZENN) == [
+        "前",
+        "$$",
+        "x = y",
+        "$$",
+        "後",
+    ]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        pytest.param("<p>$$a</p><p>文章</p><p>b$$</p>", id="paragraphs"),
+        pytest.param("<p>$$a<br></p><p>文章<br></p><p>b$$</p>", id="last-br-of-each"),
+        pytest.param("<p>$$a</p><br><p>文章</p><br><p>b$$</p>", id="br-between"),
+        pytest.param("<h2>$$a</h2><ul><li>文章</li></ul><p>b$$</p>", id="block-kinds"),
+    ],
+)
+def test_a_display_formula_never_reaches_across_another_element(html: str) -> None:
+    """Two `$$` far apart are not a formula, so the text between them stays."""
+    lines = _lines(html, source=QIITA)
+
+    assert "文章" in lines
+    assert len(lines) == 3
+
+
+def test_an_inline_formula_does_not_reach_across_a_br() -> None:
+    """Only `$$…$$` may span lines; `$…$` closes in the line it opened."""
+    assert _lines("<p>$a<br>b$</p>", source=QIITA) == ["$a", "b$"]
+
+
+def test_the_words_around_a_br_stay_apart_when_a_formula_is_removed() -> None:
+    """What is left on each side of the formula is its own line."""
+    html = "<p>前<br>$$<br>x<br>$$<br>後<br>続き</p>"
+
+    assert _lines(html, source=QIITA) == ["前", "後", "続き"]
+
+
 # --- long inputs
 
 
