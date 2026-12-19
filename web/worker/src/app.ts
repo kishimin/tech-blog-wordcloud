@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { ApiError, errorResponse, notFound } from "./errors";
 import { internalRoutes } from "./internal-routes";
+import { publicRoutes } from "./public-routes";
 import type { AppEnv, AppOptions } from "./types";
 
 export type { AppOptions, Env } from "./types";
@@ -9,6 +10,7 @@ export type { AppOptions, Env } from "./types";
 export function createApp(options: AppOptions): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.route("/api/internal", internalRoutes(options));
+  app.route("/api/public", publicRoutes());
   app.notFound(() => errorResponse(notFound()));
   app.onError((error) => {
     if (error instanceof ApiError) {
