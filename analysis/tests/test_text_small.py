@@ -294,6 +294,8 @@ def test_a_url_in_the_text_of_a_link_is_left_out_with_the_link_text_kept() -> No
         pytest.param("$x$9", ["$x$9"], id="the-digit-nine-after"),
         pytest.param("$x$0", ["$x$0"], id="the-digit-zero-after"),
         pytest.param("$特売$の札", ["の札"], id="japanese-inside"),
+        pytest.param("$x$２", ["２"], id="a-wide-digit-after"),
+        pytest.param("$$a$b$$", [], id="a-lone-dollar-inside-a-display"),
     ],
 )
 def test_qiita_formulas_in_the_text_are_left_out_but_prices_are_not(
