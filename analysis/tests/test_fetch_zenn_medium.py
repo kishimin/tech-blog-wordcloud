@@ -476,5 +476,5 @@ def test_a_list_that_does_not_end_fails_and_says_so() -> None:
         ) as client:
             return await fetch_zenn(PacedClient(client), ZENN_USER)
 
-    with pytest.raises(MediaFailedError, match="the list does not come to an end"):
+    with pytest.raises(MediaFailedError, match=r"^the list does not come to an end$"):
         run_fast_forward(run())

@@ -65,7 +65,7 @@ def test_a_status_other_than_200_fails_with_the_status() -> None:
     media = FakeMedia()
     media.answer(URL, json_reply([], 503))
 
-    with pytest.raises(MediaFailedError, match="unexpected status 503"):
+    with pytest.raises(MediaFailedError, match=r"^unexpected status 503$"):
         _get(media)
 
 
@@ -74,7 +74,7 @@ def test_a_body_that_is_not_json_fails() -> None:
     media = FakeMedia()
     media.answer(URL, bytes_reply(b"<html>"))
 
-    with pytest.raises(MediaFailedError, match="the answer is not JSON"):
+    with pytest.raises(MediaFailedError, match=r"^the answer is not JSON$"):
         _get(media)
 
 
@@ -83,7 +83,10 @@ def test_a_connection_that_cannot_be_made_fails() -> None:
     media = FakeMedia()
     media.answer(URL, connection_refused())
 
-    with pytest.raises(MediaFailedError, match=r"the request failed: .*refused"):
+    with pytest.raises(
+        MediaFailedError,
+        match=r"^the request failed: ConnectError\('connection refused'\)$",
+    ):
         _get(media)
 
 
@@ -92,7 +95,9 @@ def test_an_answer_that_takes_too_long_fails() -> None:
     media = FakeMedia()
     media.answer(URL, slow_reply([], silent=31))
 
-    with pytest.raises(MediaFailedError, match="the request failed"):
+    with pytest.raises(
+        MediaFailedError, match=r"^the request failed: TimeoutError\(\)$"
+    ):
         _get(media)
 
 
