@@ -1,0 +1,59 @@
+"""The command `python -m tech_blog_wordcloud analyze` and its exit codes."""
+
+import logging
+
+import pytest
+
+from tech_blog_wordcloud.cli import main
+from tests.fake_site import (
+    ENVIRON,
+    WORKER,
+    Site,
+    answer_with,
+    raise_error,
+    settings,
+)
+
+ARGV = ["analyze", "--run-id", "12", "--worker-url", WORKER]
+NO_ACCOUNT = settings(qiita="", zenn="")
+
+
+def test_a_successful_analysis_exits_with_0() -> None:
+    """The settings are read, and with no account that is all."""
+    site = Site(config=NO_ACCOUNT)
+
+    assert main(ARGV, environ=ENVIRON, transport=site) == 0
+    assert site.names() == ["issuer", "config"]
+
+
+def test_an_expected_failure_exits_with_1() -> None:
+    """The Worker did not give the settings."""
+    site = Site(config=NO_ACCOUNT, replies={"config": answer_with(500)})
+
+    assert main(ARGV, environ=ENVIRON, transport=site) == 1
+
+
+def test_the_job_environment_is_read_when_none_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The two variables of Actions come from the environment of the process."""
+    for name, value in ENVIRON.items():
+        monkeypatch.setenv(name, value)
+    site = Site(config=NO_ACCOUNT)
+
+    assert main(ARGV, transport=site) == 0
+    assert site.names() == ["issuer", "config"]
+
+
+def test_a_bug_of_the_program_exits_with_2_and_names_no_word(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """It is not an expected failure, and its message could hold a word."""
+    site = Site(config=NO_ACCOUNT, replies={"config": raise_error(KeyError("秘密の語"))})
+
+    assert main(ARGV, environ=ENVIRON, transport=site) == 2
+
+    (record,) = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert record.exc_info is None
+    assert record.getMessage().startswith("unexpected error: KeyError at ")
+    assert "秘密の語" not in caplog.text
