@@ -72,6 +72,7 @@ def test_nothing_is_excluded_without_excluded_words() -> None:
         pytest.param("C++", id="symbols-with-a-letter"),
         pytest.param("kumo memo", id="space-inside"),
         pytest.param("\U00020bb7", id="a-letter-outside-the-bmp"),
+        pytest.param("\u01c5", id="a-titlecase-letter"),
     ],
 )
 def test_a_word_with_a_letter_is_counted(form: str) -> None:
@@ -108,7 +109,7 @@ def test_a_word_of_a_letter_between_marks_is_counted() -> None:
     assert _rules().accepts(NOUN, "( 株 )")
 
 
-@pytest.mark.parametrize("form", ["あ", "ぁ", "ん", "ゔ"])
+@pytest.mark.parametrize("form", ["あ", "ぁ", "ん", "ゔ", "\u3096"])
 def test_a_single_hiragana_is_not_counted(form: str) -> None:
     """They are particles and endings that say nothing on their own."""
     assert not _rules().accepts(NOUN, form)

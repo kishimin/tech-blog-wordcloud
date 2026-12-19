@@ -1,10 +1,26 @@
 """The command line of the analysis and how an unexpected error is described."""
 
+import re
+
 import pytest
 
 from tech_blog_wordcloud.cli import Arguments, describe_failure, parse_arguments
 
 WORKER = "https://wordcloud.example.test"
+
+
+def test_the_usage_names_the_program_and_the_command(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A person who mistypes the command is shown how to run it."""
+    with pytest.raises(SystemExit) as raised:
+        parse_arguments(["--help"])
+
+    shown = capsys.readouterr().out
+    assert raised.value.code == 0
+    assert "usage: python -m tech_blog_wordcloud" in shown
+    assert "analyze" in shown
+    assert "count the words and register them" in shown
 
 
 def test_the_run_and_the_worker_are_taken_from_the_arguments() -> None:
@@ -84,10 +100,11 @@ def test_a_group_is_described_by_each_error_in_it() -> None:
 
     described = describe_failure(group)
 
-    assert "秘密のグループ" not in described
-    assert "KeyError" in described
-    assert "ValueError" in described
-    assert "ExceptionGroup" not in described
+    assert re.fullmatch(
+        r"unexpected error: KeyError at test_cli_small\.py:\d+ in _fail_with; "
+        r"ValueError at test_cli_small\.py:\d+ in _fail_with",
+        described,
+    )
 
 
 def test_an_error_that_was_never_raised_has_no_place_to_name() -> None:

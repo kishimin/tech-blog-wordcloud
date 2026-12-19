@@ -18,6 +18,10 @@ RESULTS_URL = f"{WORKER}/api/internal/results"
 ISSUER_PATH = "/job-7f3a/idtoken"
 ISSUER = f"https://issuer.example.test{ISSUER_PATH}?api-version=2.0"
 PERMISSION = "made-up-permission"
+ISSUER_HOST = "https://issuer.example.test"
+REFUSED = "the request failed: ConnectError('connection refused')"
+TIMED_OUT = "the request failed: TimeoutError()"
+NO_IDENTITY = "the answer holds no identity"
 ENVIRON = {
     "ACTIONS_ID_TOKEN_REQUEST_URL": ISSUER,
     "ACTIONS_ID_TOKEN_REQUEST_TOKEN": PERMISSION,
@@ -152,12 +156,26 @@ def test_a_slash_at_the_end_of_the_address_of_the_worker_changes_nothing() -> No
     assert str(world.requests[1].url) == CONFIG_URL
 
 
+def test_settings_that_are_not_json_fail_without_quoting_the_answer() -> None:
+    """The answer may be a page of an error, which is not written down."""
+
+    async def page(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"<html>SECRET-BODY</html>")
+
+    with pytest.raises(RequestFailedError) as error:
+        _ask(World(config=page), lambda worker: worker.analysis_config())
+
+    assert str(error.value) == f"GET {CONFIG_URL}: the answer is not JSON"
+
+
 def test_the_settings_of_another_shape_fail_naming_the_field() -> None:
     """The failure is an expected one, like a refusal of the Worker."""
     world = World(config=_json({**CONFIG, "includedPos": "名詞"}))
 
-    with pytest.raises(RequestFailedError, match="includedPos should"):
+    with pytest.raises(RequestFailedError) as error:
         _ask(world, lambda worker: worker.analysis_config())
+
+    assert str(error.value) == f"GET {CONFIG_URL}: includedPos should be an array"
 
 
 # --- the results
@@ -199,8 +217,8 @@ def test_the_results_are_accepted_with_200_and_with_204(status: int) -> None:
         pytest.param(_status(401), "unexpected status 401", id="unauthorized"),
         pytest.param(_status(409), "unexpected status 409", id="conflict"),
         pytest.param(_status(500), "unexpected status 500", id="server-error"),
-        pytest.param(_refused, "ConnectError", id="no-connection"),
-        pytest.param(_after(61, _status(204)), "TimeoutError", id="silent-too-long"),
+        pytest.param(_refused, REFUSED, id="no-connection"),
+        pytest.param(_after(60.1, _status(204)), TIMED_OUT, id="silent-too-long"),
     ],
 )
 def test_the_results_that_are_not_accepted_fail_with_the_reason_and_the_address(
@@ -212,9 +230,7 @@ def test_the_results_that_are_not_accepted_fail_with_the_reason_and_the_address(
     with pytest.raises(RequestFailedError) as error:
         _ask(world, lambda worker: worker.register(BODY))
 
-    assert reason in str(error.value)
-    assert f"PUT {RESULTS_URL}" in str(error.value)
-    assert "SECRET-BODY" not in str(error.value)
+    assert str(error.value) == f"PUT {RESULTS_URL}: {reason}"
     assert len(world.to("wordcloud.example.test")) == 1
 
 
@@ -223,8 +239,8 @@ def test_the_results_that_are_not_accepted_fail_with_the_reason_and_the_address(
     [
         pytest.param(_status(302), "unexpected status 302", id="redirect"),
         pytest.param(_status(500), "unexpected status 500", id="server-error"),
-        pytest.param(_refused, "ConnectError", id="no-connection"),
-        pytest.param(_after(61, _json(CONFIG)), "TimeoutError", id="silent-too-long"),
+        pytest.param(_refused, REFUSED, id="no-connection"),
+        pytest.param(_after(60.1, _json(CONFIG)), TIMED_OUT, id="silent-too-long"),
     ],
 )
 def test_the_settings_that_cannot_be_read_fail_with_the_reason_and_the_address(
@@ -236,15 +252,15 @@ def test_the_settings_that_cannot_be_read_fail_with_the_reason_and_the_address(
     with pytest.raises(RequestFailedError) as error:
         _ask(world, lambda worker: worker.analysis_config())
 
-    assert reason in str(error.value)
-    assert f"GET {CONFIG_URL}" in str(error.value)
-    assert "SECRET-BODY" not in str(error.value)
+    assert str(error.value) == f"GET {CONFIG_URL}: {reason}"
     assert len(world.to("wordcloud.example.test")) == 1
 
 
 def test_an_answer_within_60_seconds_is_waited_for() -> None:
     """The limit is 60 seconds for the whole of one request."""
-    world = World(config=_after(59, _json(CONFIG)), results=_after(59, _status(204)))
+    world = World(
+        config=_after(59.9, _json(CONFIG)), results=_after(59.9, _status(204))
+    )
 
     async def both(worker: WorkerClient) -> None:
         await worker.analysis_config()
@@ -265,7 +281,7 @@ def test_a_trickling_body_counts_for_the_limit_too() -> None:
 
         return httpx.Response(200, stream=Slow())
 
-    with pytest.raises(RequestFailedError, match="TimeoutError"):
+    with pytest.raises(RequestFailedError, match=r"TimeoutError\(\)$"):
         _ask(World(config=slow_body), lambda worker: worker.analysis_config())
 
 
@@ -277,12 +293,12 @@ def test_a_trickling_body_counts_for_the_limit_too() -> None:
     [
         pytest.param(_status(500), "unexpected status 500", id="server-error"),
         pytest.param(_status(302), "unexpected status 302", id="redirect"),
-        pytest.param(_refused, "ConnectError", id="no-connection"),
-        pytest.param(_after(61, _json({"value": "x"})), "TimeoutError", id="silent"),
-        pytest.param(_json({"count": 1}), "no identity", id="no-value"),
-        pytest.param(_json({"value": 7}), "no identity", id="value-of-a-number"),
-        pytest.param(_json(["x"]), "no identity", id="an-array"),
-        pytest.param(_status(200), "no identity", id="not-json"),
+        pytest.param(_refused, REFUSED, id="no-connection"),
+        pytest.param(_after(60.1, _json({"value": "x"})), TIMED_OUT, id="silent"),
+        pytest.param(_json({"count": 1}), NO_IDENTITY, id="no-value"),
+        pytest.param(_json({"value": 7}), NO_IDENTITY, id="value-of-a-number"),
+        pytest.param(_json(["x"]), NO_IDENTITY, id="an-array"),
+        pytest.param(_status(200), NO_IDENTITY, id="not-json"),
     ],
 )
 def test_an_identity_that_cannot_be_had_fails_without_naming_the_job(
@@ -294,13 +310,7 @@ def test_an_identity_that_cannot_be_had_fails_without_naming_the_job(
     with pytest.raises(RequestFailedError) as error:
         _ask(world, lambda worker: worker.analysis_config())
 
-    message = str(error.value)
-    assert reason in message
-    assert "https://issuer.example.test" in message
-    assert ISSUER_PATH not in message
-    assert "api-version" not in message
-    assert PERMISSION not in message
-    assert "SECRET-BODY" not in message
+    assert str(error.value) == f"GET {ISSUER_HOST}: {reason}"
     assert world.to("wordcloud.example.test") == []
     assert len(world.requests) == 1
 
@@ -315,7 +325,10 @@ def test_a_job_without_the_permission_to_ask_for_an_identity_fails(
     environ = {name: value for name, value in ENVIRON.items() if name != missing}
     world = World()
 
-    with pytest.raises(RequestFailedError, match=missing):
+    with pytest.raises(RequestFailedError) as error:
         _ask(world, lambda worker: worker.analysis_config(), environ=environ)
 
+    assert str(error.value) == (
+        f"{missing} is not set: the job needs the permission id-token: write"
+    )
     assert world.requests == []

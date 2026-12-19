@@ -145,7 +145,7 @@ def test_the_words_of_sudachi_are_unchanged_by_the_user_dictionary(
 
 
 def test_a_dictionary_that_cannot_be_built_fails_without_quoting_its_words(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """The builder's own output holds the words, so only its exit code is reported."""
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
@@ -156,6 +156,8 @@ def test_a_dictionary_that_cannot_be_built_fails_without_quoting_its_words(
 
     assert str(error.value) == "the user dictionary could not be built (exit code 1)"
     assert error.value.__cause__ is None
+    streams = capfd.readouterr()
+    assert (streams.out, streams.err) == ("", "")
     assert list(tmp_path.iterdir()) == []
 
 

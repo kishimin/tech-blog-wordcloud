@@ -75,60 +75,76 @@ def test_a_key_that_the_analysis_does_not_know_is_ignored() -> None:
 )
 def test_an_answer_that_is_not_an_object_is_refused(payload: object) -> None:
     """The settings are one JSON object."""
-    with pytest.raises(ConfigShapeError):
+    with pytest.raises(ConfigShapeError, match=r"^an object was expected$"):
         parse_config(payload)
 
 
 @pytest.mark.parametrize(
-    "name",
-    ["qiitaUserId", "zennUsername", "includedPos", "excludedWords", "userDictionary"],
+    ("name", "message"),
+    [
+        ("qiitaUserId", "qiitaUserId should be a string"),
+        ("zennUsername", "zennUsername should be a string"),
+        ("includedPos", "includedPos should be an array"),
+        ("excludedWords", "excludedWords should be an array"),
+        ("userDictionary", "userDictionary should be an array"),
+    ],
 )
-def test_an_answer_without_a_field_is_refused_with_its_name(name: str) -> None:
+def test_an_answer_without_a_field_is_refused_with_its_name(
+    name: str, message: str
+) -> None:
     """Whichever field is missing, the message says which."""
     payload = _with()
     del payload[name]
 
-    with pytest.raises(ConfigShapeError, match=name):
+    with pytest.raises(ConfigShapeError) as error:
         parse_config(payload)
+
+    assert str(error.value) == message
 
 
 @pytest.mark.parametrize(
-    ("name", "value"),
+    ("name", "value", "message"),
     [
-        ("qiitaUserId", 5),
-        ("qiitaUserId", None),
-        ("zennUsername", ["garden-notes"]),
-        ("includedPos", "名詞"),
-        ("includedPos", ["名詞", 3]),
-        ("excludedWords", {"こと": 1}),
-        ("excludedWords", ["こと", None]),
-        ("userDictionary", ENTRY),
-        ("userDictionary", ["雲海手帳"]),
+        ("qiitaUserId", 5, "qiitaUserId should be a string"),
+        ("qiitaUserId", None, "qiitaUserId should be a string"),
+        ("zennUsername", ["garden-notes"], "zennUsername should be a string"),
+        ("includedPos", "名詞", "includedPos should be an array"),
+        ("includedPos", ["名詞", 3], "includedPos should hold strings only"),
+        ("excludedWords", {"こと": 1}, "excludedWords should be an array"),
+        ("excludedWords", ["こと", None], "excludedWords should hold strings only"),
+        ("userDictionary", ENTRY, "userDictionary should be an array"),
+        ("userDictionary", ["雲海手帳"], "userDictionary should hold objects only"),
     ],
 )
 def test_a_field_of_another_type_is_refused_with_its_name(
-    name: str, value: object
+    name: str, value: object, message: str
 ) -> None:
     """A string list holds strings only, and the dictionary holds objects only."""
-    with pytest.raises(ConfigShapeError, match=name):
+    with pytest.raises(ConfigShapeError) as error:
         parse_config(_with(**{name: value}))
+
+    assert str(error.value) == message
 
 
 @pytest.mark.parametrize(
-    ("name", "value"),
+    ("name", "value", "message"),
     [
-        ("surface", 1),
-        ("reading", None),
-        ("normalizedForm", ["雲海"]),
-        ("pos", "other"),
-        ("pos", 1),
-        ("pos", "Proper"),
+        ("surface", 1, "surface should be a string"),
+        ("reading", None, "reading should be a string"),
+        ("normalizedForm", ["雲海"], "normalizedForm should be a string"),
+        ("pos", "other", "pos should be proper or common"),
+        ("pos", 1, "pos should be a string"),
+        ("pos", "Proper", "pos should be proper or common"),
     ],
 )
-def test_an_entry_with_a_wrong_field_is_refused(name: str, value: object) -> None:
+def test_an_entry_with_a_wrong_field_is_refused(
+    name: str, value: object, message: str
+) -> None:
     """The part of speech is one of the two the admin site offers."""
-    with pytest.raises(ConfigShapeError, match=name):
+    with pytest.raises(ConfigShapeError) as error:
         parse_config(_with(userDictionary=[{**ENTRY, name: value}]))
+
+    assert str(error.value) == message
 
 
 @pytest.mark.parametrize("name", ["surface", "reading", "normalizedForm", "pos"])
@@ -136,8 +152,10 @@ def test_an_entry_without_a_field_is_refused(name: str) -> None:
     """Each of the four is needed to build the dictionary."""
     entry = {key: value for key, value in ENTRY.items() if key != name}
 
-    with pytest.raises(ConfigShapeError, match=name):
+    with pytest.raises(ConfigShapeError) as error:
         parse_config(_with(userDictionary=[entry]))
+
+    assert str(error.value) == f"{name} should be a string"
 
 
 def test_the_message_never_quotes_a_value_of_the_answer() -> None:

@@ -1,6 +1,7 @@
 """The command `python -m tech_blog_wordcloud analyze` and its exit codes."""
 
 import logging
+import runpy
 
 import pytest
 
@@ -60,3 +61,25 @@ def test_a_bug_of_the_program_exits_with_2_and_names_no_word(
     assert record.getMessage().startswith("unexpected error: KeyError at ")
     assert "秘密の語" not in caplog.text
 
+
+def test_running_the_package_as_a_program_exits_with_the_code_of_the_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without the variables of Actions no identity can be had, which is exit code 1."""
+    for name in ENVIRON:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("sys.argv", ["tech_blog_wordcloud", *ARGV])
+
+    with pytest.raises(SystemExit) as raised:
+        runpy.run_module("tech_blog_wordcloud", run_name="__main__")
+
+    assert raised.value.code == 1
+
+
+def test_importing_the_program_runs_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only running it as the main program starts the analysis."""
+    monkeypatch.setattr("sys.argv", ["tech_blog_wordcloud"])
+
+    runpy.run_module(
+        "tech_blog_wordcloud.__main__", run_name="tech_blog_wordcloud.main"
+    )

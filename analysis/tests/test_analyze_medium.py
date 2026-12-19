@@ -33,6 +33,10 @@ def _run(site: Site) -> int:
     return run_fast_forward(analyze(RUN_ID, WORKER, environ=ENVIRON, transport=site))
 
 
+def _messages(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [record.getMessage() for record in caplog.records]
+
+
 def _words_of_all(site: Site) -> object:
     (body,) = site.registered
     (found,) = [unit for unit in units_of(body) if unit["type"] == "all"]
@@ -82,11 +86,16 @@ def test_the_settings_decide_which_words_are_counted() -> None:
 # --- the accounts
 
 
-def test_without_any_account_nothing_is_fetched_or_registered_and_it_succeeds() -> None:
+def test_without_any_account_nothing_is_fetched_or_registered_and_it_succeeds(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The last results stay, and the run counts as a success."""
+    caplog.set_level(logging.INFO)
     site = Site(config=settings(qiita="", zenn=""), qiita={TITLE: BODY})
 
     assert _run(site) == SUCCESS
+
+    assert _messages(caplog) == ["no account is set, so there is nothing to analyze"]
 
     assert site.names() == ["issuer", "config"]
     assert site.registered == []
@@ -119,12 +128,15 @@ def test_a_medium_that_failed_is_listed_and_the_other_one_is_registered() -> Non
 
 
 @pytest.mark.parametrize(
-    "settings_answer",
-    [settings(), settings(zenn=""), settings(qiita="")],
-    ids=["both", "only-qiita", "only-zenn"],
+    ("settings_answer", "asked"),
+    [
+        pytest.param(settings(), "qiita, zenn", id="both"),
+        pytest.param(settings(zenn=""), "qiita", id="only-qiita"),
+        pytest.param(settings(qiita=""), "zenn", id="only-zenn"),
+    ],
 )
 def test_when_every_medium_that_was_asked_fails_nothing_is_registered(
-    settings_answer: dict[str, object],
+    settings_answer: dict[str, object], asked: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The analysis fails, so that the last results stay."""
     site = Site(
@@ -137,6 +149,7 @@ def test_when_every_medium_that_was_asked_fails_nothing_is_registered(
 
     assert site.registered == []
     assert "results" not in site.names()
+    assert _messages(caplog)[-1] == f"every medium failed: {asked}"
 
 
 def test_a_medium_with_no_article_is_not_a_failure() -> None:
@@ -161,9 +174,8 @@ def test_settings_that_cannot_be_had_fail_the_analysis_after_one_request(
     assert _run(site) == FAILURE
 
     assert site.names() == ["issuer", "config"]
-    assert f"GET {WORKER}/api/internal/analysis-config" in caplog.text
-    assert "unexpected status 500" in caplog.text
-    assert "SECRET-BODY" not in caplog.text
+    failure = f"GET {WORKER}/api/internal/analysis-config: unexpected status 500"
+    assert _messages(caplog) == [f"the analysis failed: {failure}"]
 
 
 def test_results_that_are_not_accepted_fail_the_analysis_after_one_attempt(
@@ -175,7 +187,9 @@ def test_results_that_are_not_accepted_fail_the_analysis_after_one_attempt(
     assert _run(site) == FAILURE
 
     assert site.names().count("results") == 1
-    assert "unexpected status 409" in caplog.text
+    assert _messages(caplog) == [
+        f"the analysis failed: PUT {WORKER}/api/internal/results: unexpected status 409"
+    ]
 
 
 def test_every_failure_that_the_design_expects_is_logged_as_a_warning(
@@ -222,7 +236,7 @@ def test_only_counts_and_reasons_are_logged_never_a_word_or_a_token(
 
     assert _run(site) == SUCCESS
 
-    assert "registered 1 articles in 4 units" in caplog.text
+    assert _messages(caplog) == ["registered 1 articles in 4 units"]
     for secret in (TITLE, "猫", "眺める", PERMISSION, "identity-1", "identity-2"):
         assert secret not in caplog.text
 
@@ -232,8 +246,12 @@ def test_the_log_of_the_http_client_is_silent_because_it_writes_every_address(
 ) -> None:
     """The address of the issuer may hold a secret of the job."""
     caplog.set_level(logging.INFO)
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.NOTSET)
     site = Site(config=settings(qiita="", zenn=""))
 
     assert _run(site) == SUCCESS
 
     assert [r.name for r in caplog.records if r.name.startswith("http")] == []
+    assert logging.getLogger("httpx").level == logging.WARNING
+    assert logging.getLogger("httpcore").level == logging.WARNING
