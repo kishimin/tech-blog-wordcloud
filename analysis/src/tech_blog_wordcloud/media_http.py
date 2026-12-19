@@ -30,10 +30,14 @@ class PacedClient:
         """Wrap a client that is used for this medium only."""
         self._client = client
         self._next_start: float | None = None
+        self.last_url: str | None = None
 
     async def get_json(self, url: str, params: dict[str, str] | None = None) -> object:
         """Return the JSON of a successful answer, or raise MediaFailedError."""
         await self._wait_for_the_interval()
+        # Whatever fails after this point, including the shape of the answer that
+        # the caller reads, concerns this address.
+        self.last_url = str(httpx.URL(url).copy_merge_params(params))
         try:
             # The time of the whole answer, its body included, is limited here and
             # not by the client, whose limits apply to each wait on its own.

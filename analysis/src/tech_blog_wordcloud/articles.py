@@ -1,6 +1,7 @@
 """Fetch the owner's articles from Qiita and Zenn (docs/design.md 4.1)."""
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 
 import httpx
@@ -14,6 +15,8 @@ from tech_blog_wordcloud.zenn import SOURCE as ZENN
 from tech_blog_wordcloud.zenn import fetch_zenn
 
 __all__ = ["Accounts", "Article", "Fetched", "fetch_articles"]
+
+_LOG = logging.getLogger(__name__)
 
 type _FetchMedium = Callable[[PacedClient, str], Awaitable[list[Article]]]
 
@@ -39,7 +42,9 @@ async def fetch_articles(
         tasks = [
             (
                 name,
-                group.create_task(_fetch_medium(PacedClient(client), fetch, account)),
+                group.create_task(
+                    _fetch_medium(name, PacedClient(client), fetch, account)
+                ),
             )
             for name, fetch, account in media
             if account
@@ -56,10 +61,13 @@ async def fetch_articles(
 
 
 async def _fetch_medium(
-    client: PacedClient, fetch: _FetchMedium, account: str
+    name: str, client: PacedClient, fetch: _FetchMedium, account: str
 ) -> list[Article] | None:
     """Return the articles of a medium, or None when the medium failed."""
     try:
         return await fetch(client, account)
-    except MediaFailedError:
+    except MediaFailedError as error:
+        # The Actions log is the only place where a changed API shows up. Only the
+        # reason and the address are written, never what the medium answered.
+        _LOG.warning("%s failed: %s (%s)", name, error, client.last_url)
         return None
