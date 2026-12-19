@@ -8,8 +8,7 @@ import {
   it,
   vi,
 } from "vitest";
-import entry from "../src/index";
-import { HarnessPool, VALID_CLAIMS } from "./support/harness";
+import { HarnessPool, RUN_URL, VALID_CLAIMS } from "./support/harness";
 import type { Harness } from "./support/harness";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -26,7 +25,17 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
+
+/**
+ * The entry holds the keys it fetched for ten minutes, so each test loads its own copy of it,
+ * and the order of the tests cannot decide what is fetched.
+ */
+async function loadEntry() {
+  vi.resetModules();
+  return (await import("../src/index")).default;
+}
 
 afterAll(async () => {
   await pool.dispose();
@@ -50,6 +59,8 @@ function stubGithubKeys(): string[] {
 
 describe("the production entry", () => {
   it("serves the public API with the bindings it is given", async () => {
+    const entry = await loadEntry();
+
     const response = await entry.fetch(
       new Request("https://example.com/api/public/units"),
       { DB: api.db },
@@ -61,6 +72,7 @@ describe("the production entry", () => {
 
   it("verifies the token against the key set that GitHub publishes, by the real clock", async () => {
     const requested = stubGithubKeys();
+    const entry = await loadEntry();
     const token = await api.token();
 
     const response = await entry.fetch(
@@ -76,6 +88,7 @@ describe("the production entry", () => {
 
   it("refuses a token that is already expired by the real clock", async () => {
     stubGithubKeys();
+    const entry = await loadEntry();
     const token = await new SignJWT({ ...VALID_CLAIMS })
       .setProtectedHeader({ alg: "RS256", kid: "test-key" })
       .setExpirationTime(new Date(Date.now() - 60_000))
@@ -93,6 +106,7 @@ describe("the production entry", () => {
 
   it("refuses a request without a token before it asks GitHub for any key", async () => {
     const requested = stubGithubKeys();
+    const entry = await loadEntry();
 
     const response = await entry.fetch(
       new Request("https://example.com/api/internal/analysis-config"),
@@ -101,5 +115,36 @@ describe("the production entry", () => {
 
     expect(response.status).toBe(401);
     expect(requested).toEqual([]);
+  });
+  it("starts the daily run when the real clock passes 6:00 JST, and records that time", async () => {
+    stubGithubKeys();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const entry = await loadEntry();
+    const claim = async () =>
+      entry.fetch(
+        new Request("https://example.com/api/internal/analysis-runs/claim", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${await api.token()}` },
+          body: JSON.stringify({ githubRunUrl: RUN_URL }),
+        }),
+        { DB: api.db },
+      );
+
+    // 3:00 JST: the daily run is not due yet.
+    api.setTime("2026-03-10T18:00:00Z");
+    vi.setSystemTime(api.now);
+    const early = await claim();
+
+    // 7:00 JST.
+    api.setTime("2026-03-10T22:00:00Z");
+    vi.setSystemTime(api.now);
+    const due = await claim();
+
+    expect(early.status).toBe(204);
+    expect(due.status).toBe(200);
+    expect(await due.json()).toEqual({ runId: 1, reasons: ["schedule"] });
+    expect(await api.rows("SELECT requested_at FROM analysis_runs")).toEqual([
+      { requested_at: "2026-03-10T22:00:00.000Z" },
+    ]);
   });
 });
