@@ -65,6 +65,20 @@ function results(runId: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Differs from `results` in every field, so that a body that gets stored cannot go unnoticed. */
+function different(runId: number) {
+  return results(runId, {
+    analyzedAt: "2026-03-11T00:00:00Z",
+    articles: [article("zenn", "z9", "2020-06-01T00:00:00Z")],
+    units: [
+      unit("all", "all", "別の全記事", [["別", 9]]),
+      unit("source", "zenn", "別のZenn", [["別", 9]]),
+      unit("year", "2020", "2020年", [["別", 9]]),
+      unit("article", "zenn:z9", "別の記事", [["別", 9]]),
+    ],
+  });
+}
+
 async function startRun(): Promise<number> {
   await api.addRun("manual");
   return (await api.claimRun()).runId;
@@ -77,7 +91,7 @@ async function put(body: unknown) {
 async function stored() {
   return {
     articles: await api.rows(
-      "SELECT source, source_id, published_at FROM articles ORDER BY source, source_id",
+      "SELECT source, source_id, title, url, published_at FROM articles ORDER BY source, source_id",
     ),
     clouds: await api.rows(
       "SELECT unit_type, unit_key, label, article_count, total_tokens, distinct_tokens, words, analyzed_at FROM clouds ORDER BY unit_type, unit_key",
@@ -108,6 +122,8 @@ describe("PUT /api/internal/results", () => {
         {
           source: "qiita",
           source_id: "q1",
+          title: "架空の記事 q1",
+          url: "https://qiita.example.com/articles/q1",
           published_at: "2025-04-01T00:00:00.000Z",
         },
       ],
@@ -138,7 +154,7 @@ describe("PUT /api/internal/results", () => {
     async function expectConflict(runId: number) {
       const before = await stored();
 
-      const reply = await put(results(runId));
+      const reply = await put(different(runId));
 
       expect(reply.status).toBe(409);
       expect(reply.body).toMatchObject({ error: { code: "conflict" } });
@@ -173,12 +189,13 @@ describe("PUT /api/internal/results", () => {
         results(later, { units: [unit("all", "all", "新", [["新", 1]])] }),
       );
 
-      const reply = await put(
-        results(lost, { units: [unit("all", "all", "古", [["古", 1]])] }),
-      );
+      const before = await stored();
+
+      const reply = await put(different(lost));
 
       expect(reply.status).toBe(409);
       expect((await stored()).clouds).toMatchObject([{ label: "新" }]);
+      expect(await stored()).toEqual(before);
     });
 
     it("never half-applies a registration that races with finish", async () => {
@@ -191,12 +208,15 @@ describe("PUT /api/internal/results", () => {
 
       expect(finished.status).toBe(204);
       const { articles, clouds } = await stored();
-      if (registered.status === 204) {
-        expect([articles.length, clouds.length]).toEqual([1, 2]);
-      } else {
-        expect(registered.status).toBe(409);
-        expect([articles.length, clouds.length]).toEqual([0, 0]);
-      }
+      // Whichever came first, the registration is whole or it left nothing.
+      expect({
+        status: registered.status,
+        rows: [articles.length, clouds.length],
+      }).toEqual(
+        registered.status === 204
+          ? { status: 204, rows: [1, 2] }
+          : { status: 409, rows: [0, 0] },
+      );
     });
   });
 
@@ -376,6 +396,100 @@ describe("PUT /api/internal/results", () => {
       );
     });
 
+    it("replaces a kept year when the new body brings that year from the other source", async () => {
+      // The year 2024 held only a Zenn article, so the failure of Zenn kept it. Qiita now has
+      // an article of 2024 too, and the new unit must take the place of the kept one.
+      const kept = await registerFirstThenSecond({
+        analyzedAt: "2026-03-10T18:00:00Z",
+        failedSources: ["zenn"],
+        articles: [article("qiita", "q-2024", "2024-03-01T00:00:00Z")],
+        units: [
+          unit("year", "2024", "2024年(新)", [["配信", 1]]),
+          unit("article", "qiita:q-2024", "q-2024", [["配信", 1]]),
+        ],
+      });
+
+      expect(kept).toContain("year/2024=2024年(新)");
+      expect(kept).not.toContain("year/2024=2024年");
+      expect(
+        await api.rows(
+          "SELECT words, analyzed_at FROM clouds WHERE unit_type = 'year' AND unit_key = '2024'",
+        ),
+      ).toEqual([
+        { words: '[["配信",1]]', analyzed_at: "2026-03-10T18:00:00.000Z" },
+      ]);
+      expect((await stored()).articles.map((a) => a.source_id)).toContain(
+        "z-2024",
+      );
+    });
+
+    it("keeps the units of Qiita when Qiita is the source that failed", async () => {
+      const kept = await registerFirstThenSecond({
+        analyzedAt: "2026-03-10T18:00:00Z",
+        failedSources: ["qiita"],
+        articles: [
+          article("zenn", "z-2024", "2023-12-31T16:00:00Z"),
+          article("zenn", "z-2025", "2025-03-01T00:00:00Z"),
+        ],
+        units: [
+          unit("all", "all", "全記事(新)", [["配信", 1]]),
+          unit("source", "zenn", "Zenn(新)", [["配信", 1]]),
+          unit("year", "2024", "2024年(新)", [["配信", 1]]),
+          unit("year", "2025", "2025年(新)", [["配信", 1]]),
+          unit("article", "zenn:z-2024", "z-2024(新)", [["配信", 1]]),
+          unit("article", "zenn:z-2025", "z-2025(新)", [["配信", 1]]),
+        ],
+      });
+
+      expect(kept.toSorted()).toEqual(
+        [
+          "all/all=全記事(新)",
+          "source/qiita=Qiita",
+          "source/zenn=Zenn(新)",
+          "year/2023=2023年",
+          "year/2024=2024年(新)",
+          "year/2025=2025年(新)",
+          "article/qiita:q-old=q-old",
+          "article/qiita:q-kept=q-kept",
+          "article/zenn:z-2024=z-2024(新)",
+          "article/zenn:z-2025=z-2025(新)",
+        ].toSorted(),
+      );
+      expect((await stored()).articles.map((a) => a.source_id)).toEqual([
+        "q-kept",
+        "q-old",
+        "z-2024",
+        "z-2025",
+      ]);
+    });
+
+    it("keeps the same units when the source fails again in the next run", async () => {
+      const again = {
+        analyzedAt: "2026-03-10T18:00:00Z",
+        failedSources: ["zenn"],
+        articles: [article("qiita", "q-kept", "2025-04-01T00:00:00Z")],
+        units: [unit("all", "all", "全記事(新)", [["配信", 1]])],
+      };
+      const afterFirstFailure = await registerFirstThenSecond(again);
+      const [running] = await api.rows(
+        "SELECT run_id FROM analysis_runs WHERE status = 'in_progress'",
+      );
+      await api.finish(Number(running?.run_id), "success");
+      api.advanceMinutes(10);
+      await api.addRun("manual");
+      const third = await api.claimRun();
+
+      const reply = await put({ ...again, runId: third.runId });
+
+      expect(reply.status).toBe(204);
+      expect(
+        (await stored()).clouds.map(
+          (row) =>
+            `${String(row.unit_type)}/${String(row.unit_key)}=${String(row.label)}`,
+        ),
+      ).toEqual(afterFirstFailure);
+    });
+
     it("keeps the time of the analysis that made a kept unit", async () => {
       await registerFirstThenSecond({
         analyzedAt: "2026-03-10T18:00:00Z",
@@ -419,8 +533,16 @@ describe("PUT /api/internal/results", () => {
     it("registers all of them, in a single batch that stays under the statement limits", async () => {
       const runId = await startRun();
       const batches: number[] = [];
+      const bound: unknown[][] = [];
       const counting = {
-        prepare: (sql: string) => api.db.prepare(sql),
+        prepare: (sql: string) => ({
+          // The local D1 does not enforce the limits of the real one, so the values are kept
+          // to be measured here. Every statement of a registration binds its values.
+          bind: (...values: unknown[]) => {
+            bound.push(values);
+            return api.db.prepare(sql).bind(...values);
+          },
+        }),
         batch: (statements: Parameters<typeof api.db.batch>[0]) => {
           batches.push(statements.length);
           return api.db.batch(statements);
@@ -439,6 +561,17 @@ describe("PUT /api/internal/results", () => {
       expect(batches).toHaveLength(1);
       // D1 allows 50 queries per invocation on the free plan, and a batch is one of them.
       expect(batches[0]).toBeLessThan(50);
+      const texts = bound.flat().filter((value) => typeof value === "string");
+      const biggestValue = Math.max(
+        ...texts.map((text) => new TextEncoder().encode(text).length),
+      );
+      // A value of more than 2 MB, or a statement of more than 100 values, fails only in production.
+      expect(biggestValue).toBeLessThanOrEqual(2_000_000);
+      expect(
+        Math.max(...bound.map((values) => values.length)),
+      ).toBeLessThanOrEqual(100);
+      // Everything does not fit one value, so the rows really were split.
+      expect(texts.length).toBeGreaterThan(3);
       const [counts] = await api.rows(
         "SELECT (SELECT COUNT(*) FROM articles) AS articles, (SELECT COUNT(*) FROM clouds) AS clouds, (SELECT MIN(json_array_length(words)) FROM clouds) AS shortest",
       );
