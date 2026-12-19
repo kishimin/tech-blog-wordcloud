@@ -238,3 +238,66 @@ describe("GET /api/public/units/:type/:key", () => {
     expect(kept.body).toMatchObject({ analyzedAt: "2026-03-10T10:00:00.000Z" });
   });
 });
+
+describe("the cost of GET /api/public/units", () => {
+  /** Puts `count` articles, each with its article unit, straight into the tables. */
+  async function seed(count: number): Promise<void> {
+    const statements = Array.from({ length: count }, (_, index) => {
+      const id = `q${String(index)}`;
+      return [
+        api.db
+          .prepare(
+            "INSERT INTO articles (source, source_id, title, url, published_at) VALUES ('qiita', ?, 't', 'https://qiita.example.com/a', '2025-01-01T00:00:00.000Z')",
+          )
+          .bind(id),
+        api.db
+          .prepare(
+            "INSERT INTO clouds (unit_type, unit_key, label, article_count, total_tokens, distinct_tokens, words, analyzed_at) VALUES ('article', ?, 'l', 1, 0, 0, '[]', '2026-03-10T00:00:00.000Z')",
+          )
+          .bind(`qiita:${id}`),
+      ];
+    }).flat();
+    await api.db.batch(statements);
+  }
+
+  /** The rows D1 reads for one request, which the free plan bills (5,000,000 a day). */
+  async function rowsRead(): Promise<number> {
+    let read = 0;
+    const counting = {
+      prepare: (sql: string) => api.db.prepare(sql),
+      batch: async (statements: Parameters<typeof api.db.batch>[0]) => {
+        const results = await api.db.batch(statements);
+        for (const result of results) {
+          read += result.meta.rows_read;
+        }
+        return results;
+      },
+    };
+
+    const reply = await api.send(
+      "GET",
+      "/api/public/units",
+      {},
+      { DB: counting },
+    );
+
+    expect(reply.status).toBe(200);
+    return read;
+  }
+
+  it("reads a number of rows that grows with the articles, not with their square", async () => {
+    await seed(200);
+
+    // Joining on an expression scans every article for every unit: about 40,000 rows here.
+    expect(await rowsRead()).toBeLessThan(5 * 200);
+  });
+
+  it("still gives each article unit the url of its own article", async () => {
+    await seed(3);
+
+    const { body } = await api.send("GET", "/api/public/units");
+
+    expect(JSON.stringify(body)).toContain("https://qiita.example.com/a");
+    expect(listOf(body)).toHaveLength(3);
+  });
+});
