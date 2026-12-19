@@ -16,6 +16,7 @@ from tests.fake_media import (
     ZENN_USER,
     FakeMedia,
     Reply,
+    broken_body_reply,
     bytes_reply,
     failing_reply,
     fetch,
@@ -153,6 +154,41 @@ def test_the_other_medium_is_returned_when_zenn_fails() -> None:
 
     assert [article.source_id for article in fetched.articles] == ["q1"]
     assert fetched.failed_sources == ("zenn",)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx.ReadError("connection reset"),
+        httpx.RemoteProtocolError("server disconnected"),
+        httpx.DecodingError("bad gzip"),
+    ],
+    ids=["read-error", "remote-protocol-error", "decoding-error"],
+)
+def test_a_network_error_other_than_a_refusal_fails_only_its_medium(
+    error: httpx.RequestError,
+) -> None:
+    """The other medium keeps its articles, whatever way the connection broke."""
+    media = FakeMedia()
+    _serve_both(media)
+    _fail_qiita(media, failing_reply(error))
+
+    fetched = fetch(media, qiita_user_id=QIITA_USER, zenn_username=ZENN_USER)
+
+    assert [article.source_id for article in fetched.articles] == ["z1"]
+    assert fetched.failed_sources == ("qiita",)
+
+
+def test_a_connection_lost_in_the_middle_of_a_body_fails_only_its_medium() -> None:
+    """The body arrives in part and the medium fails; Zenn is not lost."""
+    media = FakeMedia()
+    _serve_both(media)
+    _fail_qiita(media, broken_body_reply(httpx.ReadError("connection reset")))
+
+    fetched = fetch(media, qiita_user_id=QIITA_USER, zenn_username=ZENN_USER)
+
+    assert [article.source_id for article in fetched.articles] == ["z1"]
+    assert fetched.failed_sources == ("qiita",)
 
 
 def test_both_media_are_named_in_the_same_order_when_both_fail() -> None:

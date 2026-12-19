@@ -85,6 +85,26 @@ def connection_refused() -> Reply:
     return reply
 
 
+def broken_body_reply(error: Exception) -> Reply:
+    """Answer 200, send a part of the body, then fail the way a lost connection does."""
+
+    async def reply(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=_Broken(error))
+
+    return reply
+
+
+class _Broken(httpx.AsyncByteStream):
+    """Sends the start of a body and then raises."""
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b'{"articles": ['
+        raise self._error
+
+
 async def _wait_for_bytes(request: httpx.Request, seconds: float) -> None:
     limit: float | None = request.extensions.get("timeout", {}).get("read")
     if limit is not None and seconds > limit:

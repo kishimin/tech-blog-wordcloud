@@ -9,8 +9,11 @@ from tech_blog_wordcloud.media_http import USER_AGENT, PacedClient, path_segment
 from tech_blog_wordcloud.media_json import MediaFailedError
 from tests.fake_media import (
     FakeMedia,
+    Reply,
+    broken_body_reply,
     bytes_reply,
     connection_refused,
+    failing_reply,
     json_reply,
     slow_reply,
 )
@@ -87,6 +90,47 @@ def test_a_connection_that_cannot_be_made_fails() -> None:
         MediaFailedError,
         match=r"^the request failed: ConnectError\('connection refused'\)$",
     ):
+        _get(media)
+
+
+@pytest.mark.parametrize(
+    ("reply", "kind"),
+    [
+        pytest.param(
+            failing_reply(httpx.ReadError("connection reset")),
+            "ReadError",
+            id="read-error",
+        ),
+        pytest.param(
+            failing_reply(httpx.RemoteProtocolError("server disconnected")),
+            "RemoteProtocolError",
+            id="remote-protocol-error",
+        ),
+        pytest.param(
+            failing_reply(httpx.DecodingError("bad gzip")),
+            "DecodingError",
+            id="decoding-error",
+        ),
+        pytest.param(
+            broken_body_reply(httpx.ReadError("connection reset")),
+            "ReadError",
+            id="read-error-in-the-body",
+        ),
+        pytest.param(
+            broken_body_reply(httpx.RemoteProtocolError("incomplete body")),
+            "RemoteProtocolError",
+            id="remote-protocol-error-in-the-body",
+        ),
+    ],
+)
+def test_any_error_of_the_transport_fails_the_request_not_only_a_refusal(
+    reply: Reply, kind: str
+) -> None:
+    """The design counts every httpx error of the network, in the body as well."""
+    media = FakeMedia()
+    media.answer(URL, reply)
+
+    with pytest.raises(MediaFailedError, match=rf"^the request failed: {kind}\("):
         _get(media)
 
 
