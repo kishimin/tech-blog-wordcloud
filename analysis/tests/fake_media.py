@@ -213,7 +213,7 @@ def zenn_list_url() -> str:
     return f"https://{ZENN_HOST}/api/articles"
 
 
-def zenn_entry(slug: str, **changes: object) -> dict[str, object]:
+def zenn_entry(slug: str, /, **changes: object) -> dict[str, object]:
     """Return one article as Zenn lists it; `changes` replace or add fields."""
     entry: dict[str, object] = {
         "slug": slug,
