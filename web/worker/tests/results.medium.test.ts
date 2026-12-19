@@ -274,7 +274,9 @@ describe("PUT /api/internal/results", () => {
     it("accepts a body of exactly 10 MB", async () => {
       const runId = await startRun();
       const text = JSON.stringify(results(runId));
-      const padding = " ".repeat(10 * 1024 * 1024 - text.length);
+      const padding = " ".repeat(
+        10 * 1024 * 1024 - new TextEncoder().encode(text).length,
+      );
 
       const reply = await api.send("PUT", "/api/internal/results", {
         authorization: `Bearer ${await api.token()}`,
