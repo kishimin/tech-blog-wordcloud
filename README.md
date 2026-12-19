@@ -28,7 +28,9 @@ Fetch the owner's Qiita and Zenn articles, count their words with Sudachi, and s
 ## About the Project
 
 The repository holds the analysis (`analysis/`, Python) and the Worker and screens (`web/`, TypeScript).
-Only the development foundation exists so far: the checks that every pull request has to pass.
+The development foundation (the checks that every pull request has to pass) and the Worker's D1 schema and APIs exist so far:
+`web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token) and the public API (`/api/public`).
+The admin API, the screens and the analysis workflow come in later issues.
 The requirements are in `docs/requirements.md` and the design is in `docs/design.md` (section 7 describes the checks).
 
 Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are the required checks of `main`.
@@ -73,6 +75,8 @@ analysis/            Python (uv). src/tech_blog_wordcloud, tests (small and medi
   src/tech_blog_wordcloud/ci/   the checks that no off-the-shelf tool provides
 web/                 TypeScript (Bun workspace)
   app/               React. src and tests
+  worker/            Hono Worker. src (app, OIDC check, runs, results, public API) and tests (small and medium, Miniflare D1)
+  migrations/        D1 migrations (SQL), applied in file name order
 acceptance/          acceptance tests; approved ones are never edited
 .github/workflows/   ci-pull-request.yml and mutation-weekly.yml
 ```
