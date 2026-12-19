@@ -42,7 +42,7 @@ web/                 TypeScript。Bun のワークスペース
   worker/            Hono の Worker。API と Static Assets の配信
   app/               React。閲覧画面と管理サイト（Vite でビルドし、Static Assets にする）
   migrations/        D1 のマイグレーション（SQL）
-acceptance/          Acceptance Test（Playwright と pytest）。確定後は編集しない
+acceptance/          Acceptance Test（Playwright、Vitest、pytest）。確定後は編集しない
 docs/                要件定義書と設計書
 .github/workflows/   CI・解析・ミューテーション
 ```
@@ -54,7 +54,7 @@ docs/                要件定義書と設計書
 | 解析 | Python 3.13、uv、SudachiPy 0.7 系、SudachiDict-core（V1 形式）、httpx、selectolax（HTML） |
 | Worker | TypeScript、Hono、Cloudflare Workers、D1、Bun（パッケージ管理とスクリプト） |
 | 画面 | React、Vite、wordcloud2.js、Noto Sans JP（Web フォント） |
-| テスト | pytest、Vitest（`@cloudflare/vitest-pool-workers` を含む）、Playwright、axe |
+| テスト | pytest、Vitest（Worker の D1 は Node から Miniflare で動かす。7.3）、Playwright、axe |
 | ミューテーション | StrykerJS（Vitest ランナー）、mutmut（Python） |
 
 ライブラリの版は lockfile（`uv.lock`、`bun.lock`）で固定し、CI は lockfile を変えずに入れる（`uv sync --locked`、`bun install --frozen-lockfile`）。
@@ -71,7 +71,7 @@ docs/                要件定義書と設計書
 | `user_dictionary` | `surface`、`reading`、`normalized_form`、`pos`（`proper`・`common`）、`created_at` | ユーザー辞書 |
 | `articles` | `id`、`source`（`qiita`・`zenn`）、`source_id`、`title`、`url`、`published_at` | 記事のメタデータ。本文は保存しない |
 | `clouds` | `unit_type`、`unit_key`、`label`、`article_count`、`total_tokens`、`distinct_tokens`、`words`（JSON）、`analyzed_at` | 単位ごとの集計結果 |
-| `analysis_runs` | `id`、`reason`（`schedule`・`manual`・`settings`）、`status`（`queued`・`in_progress`・`success`・`failure`）、`requested_at`、`started_at`、`finished_at`、`github_run_url` | 解析の依頼と実行の記録 |
+| `analysis_runs` | `id`、`reason`（`schedule`・`manual`・`settings`）、`status`（`queued`・`in_progress`・`success`・`failure`）、`requested_at`、`started_at`、`finished_at`、`github_run_url`、`run_id` | 解析の依頼と実行の記録。`run_id` は 1 回の解析にまとめた依頼に共通の番号で、`queued` のあいだは `NULL` |
 
 `included_pos` の初期値は マイグレーションで 名詞・動詞・形容詞・形状詞 の 4 行を入れる。
 
@@ -99,7 +99,12 @@ docs/                要件定義書と設計書
 ### 3.3 結果の置き換え
 
 解析の結果は、1 回の登録で `articles` と `clouds` をまとめて置き換える（D1 の batch で 1 つのトランザクションにする）。
-途中で失敗したときは前回の結果が残る。取得に失敗した媒体があれば、その媒体の記事と、その媒体の記事だけから成る単位（その媒体、その記事、その媒体の記事しか無い年）は前回のものを残す（FR-4）。
+途中で失敗したときは前回の結果が残る。
+D1 は 1 回の呼び出しで束縛できる値が 100 個まで、1 行・1 つの値が 2 MB まで、無料枠では 1 回の Worker の呼び出しで 50 クエリまでである
+（[D1 の制限](https://developers.cloudflare.com/d1/platform/limits/)。`batch` は 1 クエリと数える）。
+記事 300 本で単位は約 310 あるため、行は約 1 MB ごとの JSON にまとめて 1 つの束縛値で渡し、SQL の `json_each` で行へ戻す。
+置き換えの各文は、`run_id` の依頼がまだ `in_progress` であることを同じトランザクションの中で確かめてから書く。
+確かめた結果が偽なら何も変わらず、API は 409 を返す。取得に失敗した媒体があれば、その媒体の記事と、その媒体の記事だけから成る単位（その媒体、その記事、その媒体の記事しか無い年）は前回のものを残す（FR-4）。
 それ以外の単位（全記事、取得できた媒体の記事がある年など）は、取得できた媒体の記事だけで集計して置き換える（2026-12-19 オーナー決定、#5）。
 その日は失敗した媒体の分が抜け、次に両方の取得が成功すると戻る。
 
@@ -218,7 +223,11 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 | 毎朝 6:00 JST | 現在時刻が今日の 6:00 JST 以降で、かつ今日の 6:00 JST 以降に `schedule` の解析がまだ無い。0:00〜6:00 JST の確認では作らない（Worker が `reason: schedule` の依頼を作って渡す） |
 
 - 渡すときに、その時点の `queued` の依頼をすべて `in_progress` にまとめる。解析中に来た依頼は `queued` のまま残り、次の確認で拾われる（FR-28）。
+- 渡した依頼の `run_id` は、まとめた依頼の `id` のうち最小のものにする。これが API の `runId` である。
 - `in_progress` の依頼が 30 分を超えて終わっていなければ、失敗として扱い、新しい依頼を渡せるようにする（ランナーが途中で消えた場合）。
+  30 分は `started_at`（`in_progress` にした日時）から測る。失敗にした後は上の表の判断に戻り、`queued` の依頼も定期の条件も無ければ渡さない。
+- 定期の解析があるかは、`reason` が `schedule` の行の `requested_at`（依頼を作った日時）で判断する。状態は問わない。
+- 定期の解析は 1 日に 1 回だけ作る。失敗しても、その日はもう作らない（5 分ごとに失敗を繰り返さないため）。次は翌朝か「今すぐ更新」で解析する。
 - 依頼が無ければ、ワークフローは解析の手順を飛ばして数秒で終わる。公開リポジトリなので Actions の時間は無料である。
 - `concurrency` を 1 つのグループにし、`cancel-in-progress: false` とする。実行中の解析を取り消さない。
 - GitHub の `schedule` は混雑すると数分遅れる。そのため依頼から反映までの目標は 20 分とする（FR-29）。
@@ -246,6 +255,7 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 | 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`workflow_ref = kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main` をすべて確かめる。失敗は 401 |
 | プレビュー URL | `wrangler.jsonc` で `preview_urls: false`、`workers_dev: true` を明示する |
 | 設定値 | 本番に渡してはならない値を `wrangler.jsonc` の既定環境に置かない。開発用は `.dev.vars`（ADR-0075） |
+| 内部 API の入力 | 本文は zod で検証する。違反の範囲は `docs/api-design.md` の `PUT /api/internal/results` に定める |
 | 入力 | 管理用 API の入力は zod で検証する。語は 1〜50 文字、前後の空白を除き、NFKC で正規化する |
 
 ## 7. 品質と CI
@@ -268,7 +278,7 @@ TypeScript は `web/**/src` のすべてである。ソースの隣に置いた�
 | --- | --- | --- | --- | --- |
 | Python | `ruff format --check` | `ruff check`（`select = ["ALL"]`、除外は理由付きで設定ファイルに書く） | pyright `strict` | pytest、カバレッジ 80%（行・分岐）、mutmut（変更したモジュール） |
 | TypeScript | Biome（format） | ESLint（typescript-eslint `strictTypeChecked`・`stylisticTypeChecked`、react-hooks、jsx-a11y） | `tsc --noEmit`（`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`） | Vitest、カバレッジ 80%（行・分岐・関数・文）、Stryker（変更したファイル、`break: 80`） |
-| SQL（D1） | ― | ― | ― | マイグレーションを Vitest の D1 に適用して検証 |
+| SQL（D1） | ― | ― | ― | マイグレーションを Miniflare の D1 に適用して検証（`typescript` ジョブの Vitest） |
 | 画面 | ― | ― | ― | Playwright の E2E と Acceptance Test、axe |
 | Markdown | ― | markdownlint-cli2 | ― | ― |
 | ワークフロー | ― | actionlint、zizmor | ― | action の SHA 固定を検査 |
@@ -303,6 +313,16 @@ ADR-0004 に従う。
 | small | 1 プロセス、I/O なし | 本文の抽出、語の判定、集計、色と大きさの計算 |
 | medium | ローカルの依存（Sudachi の辞書、Miniflare の D1、スタブの HTTP） | Sudachi の解析、Worker の API、取得のリトライ |
 | large | ブラウザ（Playwright） | 閲覧画面と管理サイトの E2E、Acceptance Test |
+
+Worker のテストは、Node の Vitest から Miniflare の D1 に `web/migrations/` を適用し、Hono のアプリへ直接要求を渡して行う。
+`@cloudflare/vitest-pool-workers` は Vitest 4 までの対応で、このリポジトリの Vitest 5 では使えない（2026-12-19 に確認）。
+
+Worker のアプリは `web/worker/src/app.ts` の `createApp({ now, jwks })` で作り、現在時刻と OIDC の公開鍵を引数で受け取る。
+本番の入口は実際の時刻と GitHub の JWKS を渡し、テストは固定の時刻と、その場で作った鍵を渡す。
+差し替えを環境変数や `wrangler.jsonc` の値では受け付けない。本番で検証を緩める入口になるためである。
+管理用 API（#8）ができるまで、テストは依頼を 3.1 の `analysis_runs` へ SQL で直接入れ、状態も同じ表から読む。
+
+Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブの Vitest で動かす（ADR-0069 に従い、ファイル名を列挙する）。
 
 ## 8. デプロイ
 
@@ -342,6 +362,7 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | --- | --- |
 | 両方のアカウントが未設定、または取得がすべて失敗したときの扱い（3.3・4.1） | 要件に無いため、どちらも前回の結果を残す側に倒した（両方未設定は成功、すべて失敗は失敗として終える）。変えるときはオーナーの指示で要件ごと直す |
 | 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 閲覧画面の Issue（#7）と解析ワークフローの Issue（#6）の PR で実測を記録する |
+| `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#6 と #9 で本番で測り、超えるなら登録を分ける |
 | SudachiDict V1 のユーザー辞書 CSV の列 | 解析の Issue で確かめ、テストのフィクスチャに残す |
 | Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |

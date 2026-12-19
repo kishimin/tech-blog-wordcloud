@@ -11,7 +11,13 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "jose": ["./node_modules/jose"],
+      "miniflare": ["./node_modules/miniflare"],
+      "vitest": ["./node_modules/vitest"]
+    }
   },
-  "include": ["*/src", "*/tests", "vitest.config.ts"]
+  "include": ["*/src", "*/tests", "../acceptance", "vitest.config.ts"]
 }
