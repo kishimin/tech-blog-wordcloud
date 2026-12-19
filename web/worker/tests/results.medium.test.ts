@@ -167,8 +167,8 @@ describe("PUT /api/internal/results", () => {
     it("answers 409 for a run that was given up after 30 minutes, when a later run holds the results", async () => {
       const lost = await startRun();
       api.advanceMinutes(31);
-      const later =
-        (await api.addRun("settings"), (await api.claimRun()).runId);
+      await api.addRun("settings");
+      const later = (await api.claimRun()).runId;
       await put(
         results(later, { units: [unit("all", "all", "新", [["新", 1]])] }),
       );
