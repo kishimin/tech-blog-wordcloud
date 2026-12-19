@@ -41,6 +41,22 @@ describe("sortWords", () => {
     ]);
   });
 
+  it("orders words that share a prefix, also when the prefix holds a surrogate pair", () => {
+    const words: Word[] = [
+      ["\u{20BB7}b", 1],
+      ["\u{20BB7}", 1],
+      ["\u{20BB7}a", 1],
+      ["\u{FA11}\u{20BB7}", 1],
+    ];
+
+    expect(sortWords(words).map(([word]) => word)).toEqual([
+      "\u{FA11}\u{20BB7}",
+      "\u{20BB7}",
+      "\u{20BB7}a",
+      "\u{20BB7}b",
+    ]);
+  });
+
   it("does not change the list it is given", () => {
     const words: Word[] = [
       ["b", 1],
