@@ -3,7 +3,10 @@ name = "tech-blog-wordcloud-analysis"
 version = "0.1.0"
 description = "Fetches the owner's Qiita and Zenn articles and counts their words with Sudachi."
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "selectolax>=1.0.2",
+]
 
 [dependency-groups]
 dev = [
