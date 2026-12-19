@@ -82,13 +82,13 @@ def test_a_body_that_is_not_json_fails() -> None:
 
 
 def test_a_connection_that_cannot_be_made_fails() -> None:
-    """The message tells that the request failed, and says why."""
+    """The message tells that the request failed, and the kind of the error."""
     media = FakeMedia()
     media.answer(URL, connection_refused())
 
     with pytest.raises(
         MediaFailedError,
-        match=r"^the request failed: ConnectError\('connection refused'\)$",
+        match=r"^the request failed: ConnectError$",
     ):
         _get(media)
 
@@ -102,7 +102,7 @@ def test_a_connection_that_cannot_be_made_fails() -> None:
             id="read-error",
         ),
         pytest.param(
-            failing_reply(httpx.RemoteProtocolError("server disconnected")),
+            failing_reply(httpx.RemoteProtocolError("illegal line: b'SECRET'")),
             "RemoteProtocolError",
             id="remote-protocol-error",
         ),
@@ -126,11 +126,11 @@ def test_a_connection_that_cannot_be_made_fails() -> None:
 def test_any_error_of_the_transport_fails_the_request_not_only_a_refusal(
     reply: Reply, kind: str
 ) -> None:
-    """The design counts every httpx error of the network, in the body as well."""
+    """Every httpx error counts, and its message, which may quote the answer, stays."""
     media = FakeMedia()
     media.answer(URL, reply)
 
-    with pytest.raises(MediaFailedError, match=rf"^the request failed: {kind}\("):
+    with pytest.raises(MediaFailedError, match=rf"^the request failed: {kind}$"):
         _get(media)
 
 
@@ -139,9 +139,7 @@ def test_an_answer_that_takes_too_long_fails() -> None:
     media = FakeMedia()
     media.answer(URL, slow_reply([], silent=31))
 
-    with pytest.raises(
-        MediaFailedError, match=r"^the request failed: TimeoutError\(\)$"
-    ):
+    with pytest.raises(MediaFailedError, match=r"^the request failed: TimeoutError$"):
         _get(media)
 
 
