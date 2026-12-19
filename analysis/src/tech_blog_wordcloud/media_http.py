@@ -37,7 +37,7 @@ class PacedClient:
         await self._wait_for_the_interval()
         # Whatever fails after this point, including the shape of the answer that
         # the caller reads, concerns this address.
-        self.last_url = str(httpx.URL(url).copy_merge_params(params))
+        self.last_url = str(httpx.URL(url).copy_merge_params(params or {}))
         try:
             # The time of the whole answer, its body included, is limited here and
             # not by the client, whose limits apply to each wait on its own.
