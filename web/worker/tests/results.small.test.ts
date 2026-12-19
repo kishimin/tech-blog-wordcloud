@@ -117,7 +117,12 @@ describe("parseResults", () => {
       units: [unit, { ...unit, type: "year", key: "2025", label: "2025年" }],
     });
 
-    expect(parsed.ok).toBe(true);
+    expect(
+      parsed.ok && parsed.results.units.map(({ type, key }) => [type, key]),
+    ).toEqual([
+      ["all", "all"],
+      ["year", "2025"],
+    ]);
   });
 
   const broken: { name: string; body: unknown }[] = [

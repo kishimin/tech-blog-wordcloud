@@ -247,9 +247,9 @@ describe("the cost of GET /api/public/units", () => {
       return [
         api.db
           .prepare(
-            "INSERT INTO articles (source, source_id, title, url, published_at) VALUES ('qiita', ?, 't', 'https://qiita.example.com/a', '2025-01-01T00:00:00.000Z')",
+            "INSERT INTO articles (source, source_id, title, url, published_at) VALUES ('qiita', ?, 't', ?, '2025-01-01T00:00:00.000Z')",
           )
-          .bind(id),
+          .bind(id, `https://qiita.example.com/${id}`),
         api.db
           .prepare(
             "INSERT INTO clouds (unit_type, unit_key, label, article_count, total_tokens, distinct_tokens, words, analyzed_at) VALUES ('article', ?, 'l', 1, 0, 0, '[]', '2026-03-10T00:00:00.000Z')",
@@ -297,7 +297,10 @@ describe("the cost of GET /api/public/units", () => {
 
     const { body } = await api.send("GET", "/api/public/units");
 
-    expect(JSON.stringify(body)).toContain("https://qiita.example.com/a");
-    expect(listOf(body)).toHaveLength(3);
+    expect(listOf(body)).toMatchObject([
+      { key: "qiita:q0", url: "https://qiita.example.com/q0" },
+      { key: "qiita:q1", url: "https://qiita.example.com/q1" },
+      { key: "qiita:q2", url: "https://qiita.example.com/q2" },
+    ]);
   });
 });
