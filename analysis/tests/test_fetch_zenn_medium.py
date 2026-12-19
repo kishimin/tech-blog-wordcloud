@@ -293,7 +293,7 @@ _BAD_LISTS = [
             json_reply({"articles": payload, "next_page": None}), id=f"articles-{name}"
         )
         for name, payload in _WRONG_KINDS.items()
-        if name != "array"
+        if name not in {"array", "empty-array"}
     ],
     *[
         pytest.param(
