@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 async function rows(sql: string): Promise<Record<string, unknown>[]> {
-  const { results } = await db.prepare(sql).all<Record<string, unknown>>();
+  const { results } = await db.prepare(sql).all();
   return results;
 }
 

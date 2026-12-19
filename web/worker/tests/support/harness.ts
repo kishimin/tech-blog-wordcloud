@@ -57,9 +57,7 @@ export interface Reply {
   body: unknown;
 }
 
-export interface Row {
-  [column: string]: unknown;
-}
+export type Row = Record<string, unknown>;
 
 export class Harness {
   readonly db: Database;
@@ -140,9 +138,9 @@ export class Harness {
     path: string,
     options: {
       authorization?: string | undefined;
-      body?: string | Uint8Array;
+      body?: string;
     } = {},
-    env: unknown = { DB: this.db },
+    env: object = { DB: this.db },
   ): Promise<Reply> {
     const headers = new Headers();
     if (options.authorization !== undefined) {
