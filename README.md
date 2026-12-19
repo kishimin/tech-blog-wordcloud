@@ -122,6 +122,9 @@ mutmut does not run on Windows. Run the mutation checks of Python on Linux or in
 
 Run the commands of the job you want to reproduce from the repository root; the next section lists them.
 Each command works on its own, so you can run any one of them alone.
+The analysis itself is the command `python -m tech_blog_wordcloud analyze --run-id <runId> --worker-url <Worker URL>`.
+It is started by the analysis workflow, because it needs the OIDC variables (`ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`) that Actions gives to a job, so it is not listed under Available Commands.
+It exits with 0 on success, with 1 when the settings cannot be had, every medium fails or the results are not accepted, and with 2 on a bug of the program, which is reported by its type and place only.
 A pull request that changes `acceptance/` is judged by the `acceptance-lock` job: adding files is fine, and editing a file needs the `atdd-unlock-approved` label.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
