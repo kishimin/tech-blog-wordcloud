@@ -6,7 +6,7 @@ from typing import TypeGuard
 type JsonObject = dict[str, object]
 
 
-class MediaFailure(Exception):  # noqa: N818 -- named for what it means, a medium that failed
+class MediaFailedError(Exception):
     """A medium did not answer in the way the design expects."""
 
 
@@ -23,7 +23,7 @@ def as_object(value: object) -> JsonObject:
     """Return the value when it is an object."""
     if not _is_object(value):
         message = "an object was expected"
-        raise MediaFailure(message)
+        raise MediaFailedError(message)
     return value
 
 
@@ -31,7 +31,7 @@ def as_array(value: object) -> list[object]:
     """Return the value when it is an array."""
     if not _is_array(value):
         message = "an array was expected"
-        raise MediaFailure(message)
+        raise MediaFailedError(message)
     return value
 
 
@@ -40,7 +40,7 @@ def text_of(fields: JsonObject, name: str) -> str:
     value = fields.get(name)
     if not isinstance(value, str):
         message = f"{name} should be a string"
-        raise MediaFailure(message)
+        raise MediaFailedError(message)
     return value
 
 
@@ -49,7 +49,7 @@ def flag_of(fields: JsonObject, name: str) -> bool:
     value = fields.get(name)
     if not isinstance(value, bool):
         message = f"{name} should be a boolean"
-        raise MediaFailure(message)
+        raise MediaFailedError(message)
     return value
 
 
@@ -60,8 +60,8 @@ def moment_of(fields: JsonObject, name: str) -> datetime:
         moment = datetime.fromisoformat(text)
     except ValueError as error:
         message = f"{name} should be a date and time"
-        raise MediaFailure(message) from error
+        raise MediaFailedError(message) from error
     if moment.utcoffset() is None:
         message = f"{name} should have a time zone"
-        raise MediaFailure(message)
+        raise MediaFailedError(message)
     return moment

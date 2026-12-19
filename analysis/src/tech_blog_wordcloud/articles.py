@@ -4,7 +4,7 @@ import httpx
 
 from tech_blog_wordcloud.article_model import Accounts, Article, Fetched
 from tech_blog_wordcloud.media_http import USER_AGENT
-from tech_blog_wordcloud.media_json import MediaFailure
+from tech_blog_wordcloud.media_json import MediaFailedError
 from tech_blog_wordcloud.qiita import SOURCE as QIITA
 from tech_blog_wordcloud.qiita import fetch_qiita
 
@@ -23,6 +23,6 @@ async def fetch_articles(
         if accounts.qiita_user_id:
             try:
                 articles.extend(await fetch_qiita(client, accounts.qiita_user_id))
-            except MediaFailure:
+            except MediaFailedError:
                 failed.append(QIITA)
     return Fetched(tuple(articles), tuple(failed))
