@@ -95,7 +95,9 @@ class World:
         if self._issuer is not None:
             return await self._issuer(request)
         self._issued += 1
-        return httpx.Response(200, json={"count": 1, "value": f"identity-{self._issued}"})
+        return httpx.Response(
+            200, json={"count": 1, "value": f"identity-{self._issued}"}
+        )
 
     def to(self, host: str) -> list[httpx.Request]:
         """Return the requests that were sent to the host."""

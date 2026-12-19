@@ -44,7 +44,7 @@ def test_an_excluded_word_is_not_counted() -> None:
 
 def test_an_excluded_word_is_compared_as_it_is_written_in_the_settings() -> None:
     """The settings side is not converted: another case or width is another word."""
-    rules = _rules(excluded=("Kumo", "ｋｕｍｏ"))
+    rules = _rules(excluded=("Kumo", "\uff4b\uff55\uff4d\uff4f"))
 
     assert rules.accepts(NOUN, "kumo")
     assert rules.accepts(NOUN, "KUMO")
@@ -92,7 +92,7 @@ def test_a_word_with_a_letter_is_counted(form: str) -> None:
         pytest.param("3", id="digit"),
         pytest.param("1.2", id="decimal"),
         pytest.param("12:30", id="time"),
-        pytest.param("１２", id="full-width-digits"),
+        pytest.param("\uff11\uff12", id="full-width-digits"),
         pytest.param("ー", id="long-sound-mark"),
         pytest.param("々", id="repeat-mark"),
         pytest.param("ーー々", id="marks-that-only-repeat-or-lengthen"),

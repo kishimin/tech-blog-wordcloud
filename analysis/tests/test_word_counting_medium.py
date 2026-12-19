@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from sudachipy import Tokenizer
+from sudachipy.sudachipy import Tokenizer
 
 from tech_blog_wordcloud.tokenizer import UserDictionaryBuildError, open_tokenizer
 from tech_blog_wordcloud.user_dictionary import DictionaryEntry
@@ -90,8 +90,12 @@ def test_the_rules_of_the_settings_apply(plain: Tokenizer) -> None:
     [
         pytest.param("猫が架空雲海計画を眺める。", "架空雲海計画", id="plain"),
         pytest.param("猫が朝霧手帳を眺める。", "朝霧,手帳", id="comma"),
-        pytest.param("猫が雲海図鑑を眺める。", ' "引用"/斜線\\逆 ', id="quotes-and-spaces"),
-        pytest.param("猫がＫＵＭＯ ＭＥＭＯを眺める。", "Kumo Memo", id="case-and-width"),
+        pytest.param(
+            "猫が雲海図鑑を眺める。", ' "引用"/斜線\\逆 ', id="quotes-and-spaces"
+        ),
+        pytest.param(
+            "猫がＫＵＭＯ ＭＥＭＯを眺める。", "Kumo Memo", id="case-and-width"
+        ),
         pytest.param("猫が庭園手帳を眺める。", "庭園ノート", id="another-form"),
         pytest.param("猫が夕霧帳を眺める。", "夕霧\r\n帳", id="line-break"),
     ],
@@ -125,9 +129,7 @@ def test_a_registered_form_is_excluded_by_the_form_and_not_by_the_surface(
     sentence = "朝霧手帳"
 
     assert count_words(with_entries, sentence, by_form) == Counter()
-    assert count_words(with_entries, sentence, by_surface) == Counter(
-        {"朝霧,手帳": 1}
-    )
+    assert count_words(with_entries, sentence, by_surface) == Counter({"朝霧,手帳": 1})
 
 
 def test_the_words_of_sudachi_are_unchanged_by_the_user_dictionary(

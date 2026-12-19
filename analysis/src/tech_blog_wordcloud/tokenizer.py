@@ -4,16 +4,18 @@ import json
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
+from importlib.resources import files
 from pathlib import Path
 
-import sudachidict_core
-from sudachipy import Dictionary, SplitMode, Tokenizer
+from sudachipy.sudachipy import Dictionary, SplitMode, Tokenizer
 
 from tech_blog_wordcloud.user_dictionary import DictionaryEntry, dictionary_csv
 
-_SYSTEM_DICTIONARY = Path(sudachidict_core.__file__).parent / "resources" / "system.dic"
+_SYSTEM_DICTIONARY = Path(
+    str(files("sudachidict_core").joinpath("resources", "system.dic"))
+)
 
 
 class UserDictionaryBuildError(Exception):
@@ -21,7 +23,7 @@ class UserDictionaryBuildError(Exception):
 
 
 @contextmanager
-def open_tokenizer(entries: Sequence[DictionaryEntry]) -> Iterator[Tokenizer]:
+def open_tokenizer(entries: Sequence[DictionaryEntry]) -> Generator[Tokenizer]:
     """Yield a tokenizer of the longest split mode, with the entries when there are.
 
     The built dictionary lives in a directory that goes away with the context.
@@ -35,7 +37,9 @@ def open_tokenizer(entries: Sequence[DictionaryEntry]) -> Iterator[Tokenizer]:
         # after closing; a leftover in the temporary directory does no harm.
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             built = _build(entries, system.text_normalizer().normalize, Path(directory))
-            user = Dictionary(config=json.dumps({"userDict": [str(built)]}), dict="core")
+            user = Dictionary(
+                config=json.dumps({"userDict": [str(built)]}), dict="core"
+            )
             try:
                 yield user.tokenizer(SplitMode.C)
             finally:
@@ -72,6 +76,8 @@ def _build(
         check=False,
     )
     if done.returncode != 0 or not built.exists():
-        message = f"the user dictionary could not be built (exit code {done.returncode})"
+        message = (
+            f"the user dictionary could not be built (exit code {done.returncode})"
+        )
         raise UserDictionaryBuildError(message)
     return built

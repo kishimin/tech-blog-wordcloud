@@ -111,21 +111,19 @@ class Site(httpx.AsyncBaseTransport):
         name = self._name_of(request)
         if name in self._replies:
             return await self._replies[name](request)
-        match name:
-            case "issuer":
-                self._issued += 1
-                return httpx.Response(200, json={"value": f"identity-{self._issued}"})
-            case "config":
-                return httpx.Response(200, json=self._config)
-            case "results":
-                self.registered.append(json.loads(request.content))
-                return httpx.Response(204)
-            case "qiita":
-                return httpx.Response(200, json=self._qiita_items())
-            case "zenn-list":
-                return httpx.Response(200, json=self._zenn_list())
-            case _:
-                return httpx.Response(200, json=self._zenn_article(request))
+        if name == "results":
+            self.registered.append(json.loads(request.content))
+            return httpx.Response(204)
+        if name == "issuer":
+            self._issued += 1
+            return httpx.Response(200, json={"value": f"identity-{self._issued}"})
+        answers: dict[str, Callable[[httpx.Request], object]] = {
+            "config": lambda _request: self._config,
+            "qiita": lambda _request: self._qiita_items(),
+            "zenn-list": lambda _request: self._zenn_list(),
+            "zenn-article": self._zenn_article,
+        }
+        return httpx.Response(200, json=answers[name](request))
 
     def _qiita_items(self) -> list[dict[str, object]]:
         return [

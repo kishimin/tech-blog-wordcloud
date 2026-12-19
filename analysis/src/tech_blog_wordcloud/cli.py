@@ -8,6 +8,7 @@ import traceback
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import httpx
 
@@ -61,7 +62,7 @@ def main(
             )
         )
     except Exception as error:  # noqa: BLE001 -- reported below without its message
-        _LOG.error("%s", describe_failure(error))  # noqa: TRY400 -- no traceback
+        _LOG.error("%s", describe_failure(error))
         return UNEXPECTED
 
 
@@ -77,7 +78,8 @@ def describe_failure(error: BaseException) -> str:
 
 def _leaves(error: BaseException) -> Iterator[BaseException]:
     if isinstance(error, BaseExceptionGroup):
-        for inner in error.exceptions:
+        group = cast("BaseExceptionGroup[BaseException]", error)
+        for inner in group.exceptions:
             yield from _leaves(inner)
     else:
         yield error
@@ -89,4 +91,5 @@ def _place_of(error: BaseException) -> str:
     if not frames:
         return name
     innermost = frames[-1]
-    return f"{name} at {Path(innermost.filename).name}:{innermost.lineno} in {innermost.name}"
+    file = Path(innermost.filename).name
+    return f"{name} at {file}:{innermost.lineno} in {innermost.name}"

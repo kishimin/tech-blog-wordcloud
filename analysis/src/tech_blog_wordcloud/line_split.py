@@ -5,8 +5,13 @@ from collections.abc import Callable
 # The most bytes of UTF-8 that Sudachi accepts in one text. It fails on more.
 MAX_BYTES = 49_149
 
-_SENTENCE_ENDS = frozenset("。！？!?")
-_PAUSES = frozenset("、，")
+# The ideographic full stop, the fullwidth exclamation and question marks, and the
+# ASCII ones; then the ideographic and the fullwidth comma. They are written as code
+# points because the fullwidth ones look like the ASCII ones.
+_SENTENCE_ENDS = frozenset("\u3002\uff01\uff1f!?")
+_PAUSES = frozenset("\u3001\uff0c")
+
+type _Place = Callable[[str], bool]
 
 
 def split_line(line: str) -> list[str]:
@@ -38,7 +43,7 @@ def _cut_after(window: str) -> int:
     better than a longer one that ends a clause. A dot is no place, since it also
     stands inside a number.
     """
-    kinds: tuple[Callable[[str], bool], ...] = (_is_sentence_end, _is_pause)
+    kinds: tuple[_Place, ...] = (_is_sentence_end, _is_pause)
     for is_place in kinds:
         for index in range(len(window) - 1, -1, -1):
             if is_place(window[index]):

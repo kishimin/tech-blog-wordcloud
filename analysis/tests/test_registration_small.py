@@ -58,7 +58,7 @@ def test_the_body_has_the_keys_of_the_contract_and_nothing_else() -> None:
 
 
 def test_the_times_are_in_utc_whatever_the_zone_they_were_given_in() -> None:
-    """The time of the analysis is in whole seconds, and an article's has milliseconds."""
+    """The analysis is timed in whole seconds, an article in milliseconds."""
     body = registration_body(
         run_id=1,
         analyzed_at=datetime(2026, 12, 18, 6, 3, 12, 987654, tzinfo=JST),

@@ -105,14 +105,14 @@ def test_the_index_form_is_the_normalized_surface_and_the_headword_is_not() -> N
         "行\r\n改め",
         " 前後の空白 ",
         "斜線/と\\逆",
-        "ａｂｃ ＡＢＣ",
+        "\uff41\uff42\uff43 \uff21\uff22\uff23",
         "😀",
     ],
 )
 def test_the_registered_form_is_kept_exactly_in_the_user_data_column(
     normalized: str,
 ) -> None:
-    """The form of the NormalizedForm column would be read as a reference, so not that."""
+    """A comma in the NormalizedForm column would be read as a reference."""
     entry = DictionaryEntry("朝霧手帳", "アサギリテチョウ", normalized, "proper")
 
     (row,) = _rows(dictionary_csv([entry], _identity))

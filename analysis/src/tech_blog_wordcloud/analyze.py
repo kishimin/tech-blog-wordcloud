@@ -74,9 +74,7 @@ async def _analyze(
         units=units,
     )
     await worker.register(body)
-    _LOG.info(
-        "registered %d articles in %d units", len(fetched.articles), len(units)
-    )
+    _LOG.info("registered %d articles in %d units", len(fetched.articles), len(units))
     return SUCCESS
 
 

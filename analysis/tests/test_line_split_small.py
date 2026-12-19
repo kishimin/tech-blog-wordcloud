@@ -4,6 +4,10 @@ import pytest
 
 from tech_blog_wordcloud.line_split import MAX_BYTES, split_line
 
+# The fullwidth marks are written as code points: they look like the ASCII ones.
+BANG = "\uff01"
+QUESTION = "\uff1f"
+COMMA = "\uff0c"
 # Three bytes in UTF-8, and the most that fit in a piece.
 KANA = "あ"
 MOST_KANA = MAX_BYTES // 3
@@ -57,15 +61,15 @@ def test_a_line_many_times_over_the_limit_makes_pieces_that_all_fit() -> None:
 
 def test_the_line_is_cut_after_the_last_end_of_a_sentence_that_fits() -> None:
     """A sentence is not cut in two when one can be kept whole."""
-    line = KANA * 100 + "。" + KANA * 100 + "！" + KANA * (MOST_KANA + 5)
+    line = KANA * 100 + "。" + KANA * 100 + BANG + KANA * (MOST_KANA + 5)
 
     pieces = split_line(line)
 
-    assert pieces[0] == KANA * 100 + "。" + KANA * 100 + "！"
+    assert pieces[0] == KANA * 100 + "。" + KANA * 100 + BANG
     assert "".join(pieces) == line
 
 
-@pytest.mark.parametrize("end", ["。", "！", "？", "!", "?"])
+@pytest.mark.parametrize("end", ["。", BANG, QUESTION, "!", "?"])
 def test_each_end_of_a_sentence_is_a_place_to_cut(end: str) -> None:
     """The mark stays with the sentence it ends."""
     line = KANA * 100 + end + KANA * MOST_KANA
@@ -73,7 +77,7 @@ def test_each_end_of_a_sentence_is_a_place_to_cut(end: str) -> None:
     assert split_line(line)[0] == KANA * 100 + end
 
 
-@pytest.mark.parametrize("pause", ["、", "，", " ", "\u3000", "\t"])
+@pytest.mark.parametrize("pause", ["、", COMMA, " ", "\u3000", "\t"])
 def test_without_an_end_of_a_sentence_the_line_is_cut_after_a_pause(
     pause: str,
 ) -> None:

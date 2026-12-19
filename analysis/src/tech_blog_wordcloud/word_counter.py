@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from sudachipy import Morpheme, SplitMode, Tokenizer
+from sudachipy.sudachipy import Morpheme, SplitMode, Tokenizer
 
 from tech_blog_wordcloud.line_split import split_line
 from tech_blog_wordcloud.word_rules import WordRules

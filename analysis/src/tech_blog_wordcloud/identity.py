@@ -5,7 +5,8 @@ from collections.abc import Mapping
 
 import httpx
 
-from tech_blog_wordcloud.bounded_request import RequestFailedError, send
+from tech_blog_wordcloud.bounded_request import Endpoint, RequestFailedError, send
+from tech_blog_wordcloud.media_json import MediaFailedError, as_object, text_of
 
 AUDIENCE = "tech-blog-wordcloud"
 _URL = "ACTIONS_ID_TOKEN_REQUEST_URL"
@@ -27,10 +28,7 @@ async def fetch_identity(client: httpx.AsyncClient, environ: Mapping[str, str]) 
     target = str(issuer.copy_with(path="", query=None, fragment=None))
     response = await send(
         client,
-        "GET",
-        asked,
-        target=target,
-        accepted=(_OK,),
+        Endpoint("GET", asked, target, accepted=(_OK,)),
         headers={"Authorization": f"Bearer {permission}"},
     )
     identity = _identity_of(response.content)
@@ -50,10 +48,7 @@ def _variable(environ: Mapping[str, str], name: str) -> str:
 
 def _identity_of(content: bytes) -> str | None:
     try:
-        payload: object = json.loads(content)
-    except ValueError:
+        identity = text_of(as_object(json.loads(content)), "value")
+    except (ValueError, MediaFailedError):
         return None
-    if not isinstance(payload, dict):
-        return None
-    value: object = payload.get("value")
-    return value if isinstance(value, str) and value else None
+    return identity or None

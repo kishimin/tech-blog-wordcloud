@@ -49,7 +49,9 @@ def test_a_bug_of_the_program_exits_with_2_and_names_no_word(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """It is not an expected failure, and its message could hold a word."""
-    site = Site(config=NO_ACCOUNT, replies={"config": raise_error(KeyError("秘密の語"))})
+    site = Site(
+        config=NO_ACCOUNT, replies={"config": raise_error(KeyError("秘密の語"))}
+    )
 
     assert main(ARGV, environ=ENVIRON, transport=site) == 2
 
@@ -57,3 +59,4 @@ def test_a_bug_of_the_program_exits_with_2_and_names_no_word(
     assert record.exc_info is None
     assert record.getMessage().startswith("unexpected error: KeyError at ")
     assert "秘密の語" not in caplog.text
+

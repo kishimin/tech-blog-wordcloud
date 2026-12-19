@@ -10,7 +10,7 @@ from tech_blog_wordcloud.analysis_config import (
     ConfigShapeError,
     parse_config,
 )
-from tech_blog_wordcloud.bounded_request import RequestFailedError, send
+from tech_blog_wordcloud.bounded_request import Endpoint, RequestFailedError, send
 from tech_blog_wordcloud.identity import fetch_identity
 
 _OK = 200
@@ -31,7 +31,7 @@ class WorkerClient:
     async def analysis_config(self) -> AnalysisConfig:
         """Return the settings, or raise RequestFailedError."""
         url = f"{self._origin}/api/internal/analysis-config"
-        response = await self._send("GET", url, accepted=(_OK,))
+        response = await self._send(Endpoint("GET", url, url, accepted=(_OK,)))
         try:
             return parse_config(json.loads(response.content))
         except ValueError as error:
@@ -44,25 +44,16 @@ class WorkerClient:
     async def register(self, body: Mapping[str, object]) -> None:
         """Send the results, or raise RequestFailedError."""
         url = f"{self._origin}/api/internal/results"
-        await self._send("PUT", url, accepted=(_OK, _NO_CONTENT), json=body)
+        endpoint = Endpoint("PUT", url, url, accepted=(_OK, _NO_CONTENT))
+        await self._send(endpoint, json=body)
 
-    async def _send(
-        self,
-        method: str,
-        url: str,
-        *,
-        accepted: tuple[int, ...],
-        json: object = None,
-    ) -> httpx.Response:
+    async def _send(self, endpoint: Endpoint, *, json: object = None) -> httpx.Response:
         # The identity expires within minutes, and the analysis takes longer than
         # that, so each request has one of its own.
         identity = await fetch_identity(self._client, self._environ)
         return await send(
             self._client,
-            method,
-            url,
-            target=url,
-            accepted=accepted,
+            endpoint,
             headers={"Authorization": f"Bearer {identity}"},
             json=json,
         )

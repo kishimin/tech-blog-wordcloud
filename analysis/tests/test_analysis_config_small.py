@@ -142,9 +142,13 @@ def test_an_entry_without_a_field_is_refused(name: str) -> None:
 
 def test_the_message_never_quotes_a_value_of_the_answer() -> None:
     """The answer holds the owner's words, which are not written anywhere."""
-    secret = "秘密の語"
+    owners_word = "秘密の語"
 
     with pytest.raises(ConfigShapeError) as error:
-        parse_config(_with(userDictionary=[{**ENTRY, "surface": secret, "pos": secret}]))
+        parse_config(
+            _with(
+                userDictionary=[{**ENTRY, "surface": owners_word, "pos": owners_word}]
+            )
+        )
 
-    assert secret not in str(error.value)
+    assert owners_word not in str(error.value)
