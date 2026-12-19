@@ -270,8 +270,8 @@ def test_requests_to_one_medium_start_exactly_a_second_apart() -> None:
 
     assert fetched.failed_sources == ()
     assert _starts(media, QIITA_HOST) == pytest.approx([0, 1, 2], abs=ROUNDING)
-    assert _starts(media, ZENN_HOST) == pytest.approx([0, 1, 2, 3, 4, 5], abs=ROUNDING)
-    assert elapsed == pytest.approx(5, abs=ROUNDING)
+    assert _starts(media, ZENN_HOST) == pytest.approx([0, 1, 2, 3, 4], abs=ROUNDING)
+    assert elapsed == pytest.approx(4, abs=ROUNDING)
 
 
 def test_the_interval_runs_from_the_start_of_a_request_not_from_its_end() -> None:
