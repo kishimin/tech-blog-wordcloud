@@ -35,6 +35,16 @@ def as_array(value: object) -> list[object]:
     return value
 
 
+def object_of(fields: JsonObject, name: str) -> JsonObject:
+    """Return the field when it is an object."""
+    return as_object(fields.get(name))
+
+
+def array_of(fields: JsonObject, name: str) -> list[object]:
+    """Return the field when it is an array."""
+    return as_array(fields.get(name))
+
+
 def text_of(fields: JsonObject, name: str) -> str:
     """Return the field when it is a string."""
     value = fields.get(name)
@@ -49,6 +59,18 @@ def flag_of(fields: JsonObject, name: str) -> bool:
     value = fields.get(name)
     if not isinstance(value, bool):
         message = f"{name} should be a boolean"
+        raise MediaFailedError(message)
+    return value
+
+
+def page_of(fields: JsonObject, name: str) -> int | None:
+    """Return the field when it is an integer or null."""
+    value = fields.get(name, ...)
+    if value is None:
+        return None
+    # A boolean is an integer in Python but not in JSON.
+    if isinstance(value, bool) or not isinstance(value, int):
+        message = f"{name} should be an integer or null"
         raise MediaFailedError(message)
     return value
 

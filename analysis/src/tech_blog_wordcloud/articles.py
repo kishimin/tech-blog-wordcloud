@@ -7,6 +7,8 @@ from tech_blog_wordcloud.media_http import USER_AGENT
 from tech_blog_wordcloud.media_json import MediaFailedError
 from tech_blog_wordcloud.qiita import SOURCE as QIITA
 from tech_blog_wordcloud.qiita import fetch_qiita
+from tech_blog_wordcloud.zenn import SOURCE as ZENN
+from tech_blog_wordcloud.zenn import fetch_zenn
 
 __all__ = ["Accounts", "Article", "Fetched", "fetch_articles"]
 
@@ -25,4 +27,9 @@ async def fetch_articles(
                 articles.extend(await fetch_qiita(client, accounts.qiita_user_id))
             except MediaFailedError:
                 failed.append(QIITA)
+        if accounts.zenn_username:
+            try:
+                articles.extend(await fetch_zenn(client, accounts.zenn_username))
+            except MediaFailedError:
+                failed.append(ZENN)
     return Fetched(tuple(articles), tuple(failed))
