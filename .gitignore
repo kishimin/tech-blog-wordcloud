@@ -12,6 +12,7 @@ mutants/
 # TypeScript
 node_modules/
 coverage/
+dist/
 reports/
 .stryker-tmp/
 *.tsbuildinfo

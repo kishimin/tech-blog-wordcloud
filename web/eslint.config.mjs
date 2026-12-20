@@ -10,6 +10,7 @@ export default defineConfig(
     ignores: [
       "**/node_modules/**",
       "**/coverage/**",
+      "**/dist/**",
       "**/reports/**",
       "**/.stryker-tmp/**",
       // Plain JavaScript is outside the TypeScript project that the type-aware rules read.
