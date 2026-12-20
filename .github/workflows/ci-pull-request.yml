@@ -53,6 +53,8 @@ jobs:
       # The acceptance test installs with a closed registry, which Bun's warm cache
       # serves only under an alias (see the module).
       - run: uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
+      # The acceptance test reproduces the typescript job, which needs the browser.
+      - run: bun run --cwd web e2e:install
       # Last, so that the tools it reproduces have already been installed and used.
       # Exit code 5 (nothing collected) is what the test reports when this job is
       # reproduced inside its own sandbox, which sets the marker: it skips itself there.
@@ -75,6 +77,9 @@ jobs:
       - run: bun run --cwd web lint
       - run: bun run --cwd web typecheck
       - run: bun run --cwd web test:coverage
+      # Last: the browser tests are the slowest, and a failure above makes them pointless.
+      - run: bun run --cwd web e2e:install
+      - run: bun run --cwd web e2e
 
   markdown:
     runs-on: ubuntu-latest

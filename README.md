@@ -38,7 +38,7 @@ Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are 
 | Job | What it checks |
 | --- | --- |
 | `python` | ruff format and lint (`select = ["ALL"]`), pyright `strict`, pytest, line and branch coverage of at least 80%, a reason on every suppression comment, and the acceptance test |
-| `typescript` | Biome format, ESLint (typescript-eslint strict and stylistic, react-hooks, jsx-a11y), `tsc --noEmit`, Vitest, coverage of at least 80% |
+| `typescript` | Biome format, ESLint (typescript-eslint strict and stylistic, react-hooks, jsx-a11y), `tsc --noEmit`, Vitest, coverage of at least 80%, and the Playwright browser tests (with axe) |
 | `markdown` | markdownlint-cli2 |
 | `workflows` | actionlint, zizmor, and every external action pinned by a full commit SHA |
 | `secrets` | gitleaks over every commit of the branch, ignoring `gitleaks:allow` comments |
@@ -63,7 +63,7 @@ Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are 
 | actionlint | 1.7.12 | the `workflows` job |
 
 The Python tools (ruff, pyright, pytest, mutmut, zizmor) are locked in `analysis/uv.lock`.
-The web tools (Biome, ESLint, Vitest, Stryker, markdownlint-cli2) are locked in `web/bun.lock`.
+The web tools (Biome, ESLint, Vite, Vitest, Playwright, Stryker, markdownlint-cli2) are locked in `web/bun.lock`.
 No token or secret is needed to run any check.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
@@ -144,6 +144,7 @@ uv run --project analysis pyright --project analysis
 uv run --project analysis pytest analysis/tests --cov=analysis/src --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
 uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
 uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
+bun run --cwd web e2e:install
 uv run --project analysis pytest acceptance -p no:cacheprovider || { [ "$?" -eq 5 ] && [ "${TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX:-}" = 1 ]; }
 ```
 
@@ -161,7 +162,12 @@ bun run --cwd web format:check
 bun run --cwd web lint
 bun run --cwd web typecheck
 bun run --cwd web test:coverage
+bun run --cwd web e2e:install
+bun run --cwd web e2e
 ```
+
+`e2e:install` downloads the Chromium build that the locked Playwright needs, and does nothing when it is already there.
+`e2e` builds the screens, serves them on `127.0.0.1:47317` and answers the public API itself, so it needs no Worker and no network.
 
 `markdown` job:
 

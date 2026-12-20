@@ -297,7 +297,7 @@ async def analyze(
 - 背景は `#0b1020`（濃紺）。`cool` の色はどれも明るく、白い背景では水色が読みにくいためである。
 - フォントは Noto Sans JP（太字）。読み込みが終わってから描く。
 - 単語数を変えたときは API を呼ばず、読み込み済みの 300 語から描き直す。300 語までを 1 秒以内に描き直す（NFR-5）。
-- PNG は `canvas.toBlob` で作り、ファイル名は `wordcloud-<unit_type>-<unit_key>-<語数>.png` とする（`:` は `-` に置き換える）。
+- PNG は `canvas.toBlob` で作り、ファイル名は `wordcloud-<unit_type>-<unit_key>-<語数>.png` とする（`:` は `-` に置き換える。語数は表示中の単語数で、描いた語の数ではない）。
 
 ## 6. セキュリティ
 
@@ -339,6 +339,8 @@ TypeScript は `web/**/src` のすべてである。ソースの隣に置いた�
 
 - `ci-pull-request.yml` のジョブは `python`、`typescript`、`markdown`、`workflows`、`secrets`、`acceptance-lock`、
   `mutation-python`、`mutation-typescript` とする。
+- 画面の検査（Playwright と axe）は、`typescript` ジョブの最後に行う。ジョブは 8 つに固定しているため、別のジョブにしない。
+  画面は Vite でビルドした成果物を `vite preview` で配信し、公開 API の応答はテストが返す。Worker も外部の通信も使わない。
 - SQL（D1）と画面の行は、対象のコードを置く Issue（SQL は D1 の Issue #3、画面は閲覧画面の Issue #7）で
   `ci-pull-request.yml` へ加える。開発基盤の Issue（#2）の時点では、検査する対象のコードがまだ無い（2026-12-18 オーナー承認）。
 - カバレッジの閾値は `pull_request` でだけ強制する（ADR-0065）。集計の単位は、Python は `analysis/src` 全体、
@@ -376,6 +378,7 @@ Worker のアプリは `web/worker/src/app.ts` の `createApp({ now, jwks })` �
 管理用 API（#8）ができるまで、テストは依頼を 3.1 の `analysis_runs` へ SQL で直接入れ、状態も同じ表から読む。
 
 Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブの Vitest で動かす（ADR-0069 に従い、ファイル名を列挙する）。
+画面の Acceptance Test も `acceptance/` に置き、`web/playwright.config.ts` の `testMatch` にファイル名を列挙して動かす。
 
 ## 8. デプロイ
 
