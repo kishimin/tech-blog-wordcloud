@@ -90,14 +90,18 @@ def test_checkout_keeps_no_credential_and_uv_is_the_version_the_checks_use() -> 
 
 
 def test_the_steps_after_the_claim_leave_the_job_time_to_report() -> None:
-    """The preparation before the claim and the report need minutes of their own."""
+    """The claim and the report keep the minutes the later steps do not take."""
+    steps = _steps()
     job_minutes = cast("int", _job()["timeout-minutes"])
-    installation = cast("int", _step_running("uv sync --locked")["timeout-minutes"])
-    analysis = cast(
-        "int", _step_running("tech_blog_wordcloud analyze")["timeout-minutes"]
-    )
+    installation_step = _step_running("uv sync --locked")
+    analysis_step = _step_running("tech_blog_wordcloud analyze")
+    [claim_index] = [i for i, step in enumerate(steps) if step.get("id") == "claim"]
+    installation = cast("int", installation_step["timeout-minutes"])
+    analysis = cast("int", analysis_step["timeout-minutes"])
 
-    assert installation + analysis < job_minutes
+    # Their minutes are only the ones after the claim if they really run after it.
+    assert steps.index(installation_step) > claim_index
+    assert steps.index(analysis_step) > claim_index
     assert job_minutes - (installation + analysis) >= MINUTES_FOR_CLAIM_AND_REPORT
 
 
@@ -121,9 +125,12 @@ def test_every_request_waits_60_seconds_and_nothing_is_followed_or_repeated() ->
 
 def test_nothing_that_would_print_a_response_or_a_token_is_switched_on() -> None:
     """Verbose curl, included headers and a traced shell all show what is secret."""
+    calls = _curl_calls()
+
+    assert calls
     assert not [
         call
-        for call in _curl_calls()
+        for call in calls
         if re.search(r"--verbose|--include|--trace|\s-[A-Za-z]*[vi]\b", call)
     ]
     assert not re.search(r"set -\w*x|set -o xtrace", _commands())
