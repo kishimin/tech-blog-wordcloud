@@ -71,7 +71,7 @@ jobs:
           esac
       - name: Install the locked dependencies
         if: steps.claim.outputs.run-id != ''
-        timeout-minutes: 10
+        timeout-minutes: 5
         run: uv sync --locked --project analysis
       - name: Analyze
         if: steps.claim.outputs.run-id != ''
