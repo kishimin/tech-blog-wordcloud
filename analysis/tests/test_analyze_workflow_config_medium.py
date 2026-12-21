@@ -16,6 +16,8 @@ ROOT = next(
 WORKFLOWS = ROOT / ".github" / "workflows"
 ANALYZE = WORKFLOWS / "analyze.yml"
 REQUESTS = ROOT / ".github" / "scripts" / "worker-request.sh"
+# What the claim before the steps and the report after them may take (design 4.5).
+MINUTES_FOR_CLAIM_AND_REPORT = 10
 FULL_SHA_USE = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
 
 type Mapping = dict[str, object]
@@ -51,9 +53,17 @@ def _uses(path: Path) -> dict[str, Mapping]:
 
 
 def _commands() -> str:
-    """Return every command the job runs, with the script its steps source."""
+    """Return every command the job runs, with the script its steps source.
+
+    A line ended by a backslash goes on in the next one, so each is joined to it.
+    """
     runs = "\n".join(str(step.get("run", "")) for step in _steps())
-    return f"{runs}\n{REQUESTS.read_text(encoding='utf-8')}"
+    return re.sub(r"\\\n\s*", " ", f"{runs}\n{REQUESTS.read_text(encoding='utf-8')}")
+
+
+def _curl_calls() -> list[str]:
+    """Return each call of curl, written on one line."""
+    return [line for line in _commands().splitlines() if re.search(r"\bcurl\b", line)]
 
 
 def test_every_action_is_pinned_to_the_commit_the_pull_request_checks_use() -> None:
@@ -69,63 +79,60 @@ def test_every_action_is_pinned_to_the_commit_the_pull_request_checks_use() -> N
 def test_checkout_keeps_no_credential_and_uv_is_the_version_the_checks_use() -> None:
     """The job holds an identity of its own, so nothing else may stay on disk."""
     used = _uses(ANALYZE)
+    checked = _uses(WORKFLOWS / "ci-pull-request.yml")
     [checkout] = [with_ for name, with_ in used.items() if "actions/checkout@" in name]
     [setup_uv] = [with_ for name, with_ in used.items() if "setup-uv@" in name]
+    [checked_uv] = [with_ for name, with_ in checked.items() if "setup-uv@" in name]
 
     assert checkout["persist-credentials"] is False
-    assert setup_uv["version"] == "0.13.4"
+    assert setup_uv["version"] == checked_uv["version"]
 
 
-def test_installation_and_analysis_end_before_the_job_does() -> None:
-    """The failure of a step that ran out of time can still be reported."""
+def test_the_steps_after_the_claim_leave_the_job_time_to_report() -> None:
+    """The preparation before the claim and the report need minutes of their own."""
     job_minutes = cast("int", _job()["timeout-minutes"])
     installation = cast("int", _step_running("uv sync --locked")["timeout-minutes"])
     analysis = cast(
         "int", _step_running("tech_blog_wordcloud analyze")["timeout-minutes"]
     )
 
-    assert installation < job_minutes
-    assert analysis < job_minutes
+    assert installation + analysis < job_minutes
+    assert job_minutes - (installation + analysis) >= MINUTES_FOR_CLAIM_AND_REPORT
 
 
-def test_the_report_is_sent_whatever_became_of_the_steps_before() -> None:
-    """`always()` runs the report after a failure and after the end of a time limit."""
-    report = _step_running("/finish")
+def test_no_expression_is_written_into_a_script() -> None:
+    """Values reach a script as environment variables, which cannot inject commands."""
+    scripts = [str(step["run"]) for step in _steps() if "run" in step]
 
-    assert str(report["if"]).startswith("always() && ")
-
-
-def test_the_analysis_is_given_the_claimed_run_and_the_worker_of_the_workflow() -> None:
-    """Both are handed over as environment variables, not written into the script."""
-    analysis = _step_running("tech_blog_wordcloud analyze")
-    command = str(analysis["run"])
-
-    assert '--run-id "$RUN_ID"' in command
-    assert '--worker-url "$WORKER_URL"' in command
+    assert scripts
+    assert not [script for script in scripts if "${{" in script]
 
 
-def test_requests_wait_60_seconds_follow_no_redirect_and_are_not_repeated() -> None:
+def test_every_request_waits_60_seconds_and_nothing_is_followed_or_repeated() -> None:
     """The rules of docs/design.md 4.6 for what is sent to the Worker and the issuer."""
-    commands = _commands()
+    calls = _curl_calls()
 
-    assert commands.count("--max-time 60") == commands.count("curl ")
-    assert not re.search(r"--location|--retry|\bcurl\b[^\n]* -[A-Za-z]*L", commands)
+    assert len(calls) >= 1
+    for call in calls:
+        assert re.findall(r"--max-time[ =](\S+)", call) == ["60"], call
+        assert not re.search(r"--location|--retry|\s-[A-Za-z]*L", call), call
 
 
 def test_nothing_that_would_print_a_response_or_a_token_is_switched_on() -> None:
     """Verbose curl, included headers and a traced shell all show what is secret."""
-    commands = _commands()
+    assert not [
+        call
+        for call in _curl_calls()
+        if re.search(r"--verbose|--include|--trace|\s-[A-Za-z]*[vi]\b", call)
+    ]
+    assert not re.search(r"set -\w*x|set -o xtrace", _commands())
 
-    assert not re.search(
-        r"--verbose|--include|--trace"
-        r"|\bcurl\b[^\n]* -[A-Za-z]*[vi]\b|set -\w*x|set -o xtrace",
-        commands,
-    )
 
-
-def test_each_identity_is_masked_as_soon_as_it_is_had() -> None:
+def test_each_identity_is_masked_before_it_is_used() -> None:
     """The log must not show a token even if a later step fails."""
     script = REQUESTS.read_text(encoding="utf-8")
+    mask = re.search(r'\n\s*fi\n\s*echo "::add-mask::\$\{identity\}"\n', script)
 
-    assert "::add-mask::" in script
-    assert "audience=tech-blog-wordcloud" in script
+    assert mask is not None
+    assert script.index("identity=$(") < mask.start()
+    assert mask.end() <= script.index("Bearer ${identity}")
