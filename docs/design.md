@@ -321,6 +321,12 @@ async def analyze(
 | `analyze.yml` | 5 分ごと・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
 | `mutation-weekly.yml` | 毎週月曜 4:00 JST・手動 | Stryker と mutmut の全体実行。80% 未満なら Issue を立てる |
 
+`ci-pull-request.yml` の `pull_request` は、`types` に `opened`・`synchronize`・`reopened`・`labeled`・`unlabeled` を含み、
+`branches` と `branches-ignore` で絞らない。前の 3 つは、PR を開いたとき、コミットを足したとき、開き直したときに検査するためである。
+後の 2 つは、`acceptance-lock` が `atdd-unlock-approved` ラベルの有無で判定を変えるためである。`labeled` が無いと、ラベルを付けても
+検査がやり直されず、`unlabeled` が無いと、ラベルを外した後も、付いていたときの成功が残る。`branches` で絞ると、対象外のブランチへの PR が
+検査されない。
+
 全体のスコアは、ツールごとに、検出したミュータント（Stryker は killed と timeout、mutmut は killed と timeout）の数を、
 検出したものと生き残ったもの（survived と no coverage）の合計で割った値とする。範囲は、Python は `analysis/src` のすべて、
 TypeScript は `web/**/src` のすべてである。ソースの隣に置いたテスト（`.test.ts(x)`・`.spec.ts(x)`）は、測る対象のコードではないので範囲に含めない。
