@@ -16,8 +16,9 @@ ROOT = next(
 WORKFLOWS = ROOT / ".github" / "workflows"
 ANALYZE = WORKFLOWS / "analyze.yml"
 REQUESTS = ROOT / ".github" / "scripts" / "worker-request.sh"
-# What the claim before the steps and the report after them may take (design 4.5).
-MINUTES_FOR_CLAIM_AND_REPORT = 10
+# What the checkout, the claim and the report need: two requests of 60 seconds at most,
+# and the tools before the claim.
+MINUTES_FOR_CLAIM_AND_REPORT = 5
 FULL_SHA_USE = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
 
 type Mapping = dict[str, object]
