@@ -83,6 +83,9 @@ describe("the entries", () => {
     expect(api.removeWord).not.toHaveBeenCalled();
     expect(rows()).toEqual([]);
     expect(status()).toBe(SAVED_MESSAGE);
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "ユーザー辞書" }),
+    );
   });
 });
 

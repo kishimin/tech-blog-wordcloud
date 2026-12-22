@@ -91,8 +91,9 @@ describe("isReading", () => {
 });
 
 describe("PARTS_OF_SPEECH", () => {
-  it("has the 16 parts of speech of Sudachi once each", () => {
-    expect(new Set(PARTS_OF_SPEECH).size).toBe(16);
-    expect(PARTS_OF_SPEECH).toHaveLength(16);
+  it("has the 16 parts of speech of docs/api-design.md in their order", () => {
+    expect(PARTS_OF_SPEECH.join("、")).toBe(
+      "名詞、代名詞、形状詞、連体詞、副詞、接続詞、感動詞、動詞、形容詞、助動詞、助詞、接頭辞、接尾辞、記号、補助記号、空白",
+    );
   });
 });

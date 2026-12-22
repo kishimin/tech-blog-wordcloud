@@ -115,6 +115,20 @@ describe("adding an excluded word", () => {
     expect(add().disabled).toBe(false);
   });
 
+  test("keeps the next word that was typed meanwhile", async () => {
+    const api = fakeAdminApi();
+    const { send, accept } = held();
+    api.addWord.mockImplementation(send);
+    await renderAdmin(api);
+    await type(word(), "ため");
+    await click(add());
+
+    await type(word(), "ほう");
+    await accept();
+
+    expect(word().value).toBe("ほう");
+  });
+
   test("can be typed also while the list cannot be read", async () => {
     const api = fakeAdminApi();
     api.fetchWords.mockRejectedValue(new Error("500"));
@@ -149,6 +163,10 @@ describe("removing an excluded word", () => {
     expect(api.removeWord.mock.calls).toEqual([["こと"]]);
     expect(listed()).toEqual(["もの"]);
     expect(status()).toBe(SAVED_MESSAGE);
+    // The button of the word is gone.
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "除外語" }),
+    );
   });
 
   test("does nothing when it is given up", async () => {

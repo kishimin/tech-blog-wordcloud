@@ -7,6 +7,7 @@ import {
   DONE,
   fakeAdminApi,
   held,
+  loseFocus,
   reasonOf,
   renderAdmin,
   SAVED,
@@ -88,7 +89,9 @@ describe("the accounts", () => {
     await type(zenn(), "kakuu");
     expect(reasonOf(zenn())).toBeNull();
     await click(save("アカウント"));
-    expect(api.saveSettings).toHaveBeenCalledTimes(1);
+    expect(api.saveSettings.mock.calls).toEqual([
+      [{ ...SAVED, zennUsername: "kakuu" }],
+    ]);
   });
 
   test("give the focus to the first of two wrong inputs", async () => {
@@ -100,6 +103,19 @@ describe("the accounts", () => {
 
     expect(reasonOf(zenn())).not.toBeNull();
     expect(document.activeElement).toBe(qiita());
+  });
+
+  test("are not turned back by the other form when only the answer was lost", async () => {
+    const api = await renderAdmin();
+    api.saveSettings.mockRejectedValueOnce(new AdminApiError("unreachable"));
+    const kept = { ...SAVED, qiitaUserId: "new" };
+    api.fetchSettings.mockResolvedValue(kept);
+    await type(qiita(), "new");
+    await click(save("アカウント"));
+
+    await click(save("品詞"));
+
+    expect(api.saveSettings).toHaveBeenLastCalledWith(kept);
   });
 
   test("stay typed when they cannot be saved", async () => {
@@ -194,16 +210,54 @@ describe("while a change is being sent", () => {
     api.saveSettings.mockImplementation(send);
     await renderAdmin(api);
 
+    const add = (name: string) =>
+      section(name).getByRole<HTMLButtonElement>("button", { name: "追加" });
+    const disabled = () =>
+      [
+        save("アカウント"),
+        save("品詞"),
+        button("今すぐ更新"),
+        add("除外語"),
+        button("「こと」を削除"),
+        add("ユーザー辞書"),
+        button("「架空エンジン」を削除"),
+      ].map((each) => each.disabled);
+    expect(disabled()).toEqual(Array(7).fill(false));
+
     await click(save("アカウント"));
 
-    const buttons = [save("アカウント"), save("品詞"), button("今すぐ更新")];
-    expect(buttons.map(({ disabled }) => disabled)).toEqual([true, true, true]);
+    expect(disabled()).toEqual(Array(7).fill(true));
     await accept();
-    expect(buttons.map(({ disabled }) => disabled)).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect(disabled()).toEqual(Array(7).fill(false));
+  });
+
+  test("the focus waits at the button that sent it", async () => {
+    const api = fakeAdminApi();
+    const { send, accept } = held();
+    api.saveSettings.mockImplementation(send);
+    await renderAdmin(api);
+    save("アカウント").focus();
+    await click(save("アカウント"));
+    loseFocus();
+    expect(document.activeElement).toBe(document.body);
+
+    await accept();
+
+    expect(document.activeElement).toBe(save("アカウント"));
+  });
+
+  test("the focus is not taken from where the owner went", async () => {
+    const api = fakeAdminApi();
+    const { send, accept } = held();
+    api.saveSettings.mockImplementation(send);
+    await renderAdmin(api);
+    save("アカウント").focus();
+    await click(save("アカウント"));
+    zenn().focus();
+
+    await accept();
+
+    expect(document.activeElement).toBe(zenn());
   });
 });
 
@@ -259,6 +313,7 @@ describe("the list of the sections", () => {
   });
 
   test("marks the one that the address names", async () => {
+    // renderAdmin's cleanup puts the address back.
     window.location.hash = "#accounts";
     await renderAdmin();
 
@@ -267,6 +322,5 @@ describe("the list of the sections", () => {
         .getByRole("link", { name: "アカウント" })
         .getAttribute("aria-current"),
     ).toBe("location");
-    window.location.hash = "";
   });
 });

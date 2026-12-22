@@ -56,6 +56,14 @@ export const renderAdmin = async (api = fakeAdminApi()) => {
   return api;
 };
 
+/** Leaves the focus nowhere, as a browser does when it disables the button that has it. */
+export const loseFocus = (): void => {
+  const other = document.createElement("button");
+  document.body.append(other);
+  other.focus();
+  other.remove();
+};
+
 /** Sends the form of an input as the Enter key does, and gives whether the page would load again. */
 export const submit = async (input: HTMLElement): Promise<boolean> => {
   const loadsAgain = fireEvent.submit(input);

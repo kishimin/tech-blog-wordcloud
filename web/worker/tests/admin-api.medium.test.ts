@@ -158,6 +158,20 @@ describe("the excluded words", () => {
     expect(await requests()).toHaveLength(3);
   });
 
+  it("lose a word only by the exact form it is kept in", async () => {
+    await api.admin("POST", "/excluded-words", { word: "ABC" });
+
+    for (const other of ["abc", "ＡＢＣ", " ABC"]) {
+      const path = `/excluded-words/${encodeURIComponent(other)}`;
+      expect((await api.admin("DELETE", path)).status, other).toBe(404);
+    }
+
+    expect(await api.rows("SELECT word FROM excluded_words")).toEqual([
+      { word: "ABC" },
+    ]);
+    expect(await requests()).toHaveLength(1);
+  });
+
   it("are not changed by the removal of a word that is not there", async () => {
     const reply = await api.admin("DELETE", "/excluded-words/%E3%81%93");
 
@@ -216,6 +230,22 @@ describe("the user dictionary", () => {
       entries: [ENTRY],
     });
     expect(await requests()).toHaveLength(1);
+  });
+
+  it("tells surfaces apart by their case, but not by their width", async () => {
+    await api.admin("POST", "/user-dictionary", { ...ENTRY, surface: "ABC" });
+
+    const add = async (surface: string) =>
+      (await api.admin("POST", "/user-dictionary", { ...ENTRY, surface }))
+        .status;
+    expect(await add("ＡＢＣ")).toBe(409);
+    expect(await add("abc")).toBe(201);
+    expect((await api.admin("DELETE", "/user-dictionary/Abc")).status).toBe(
+      404,
+    );
+    expect(
+      await api.rows("SELECT surface FROM user_dictionary ORDER BY surface"),
+    ).toEqual([{ surface: "ABC" }, { surface: "abc" }]);
   });
 
   it("loses only the removed entry", async () => {
@@ -334,6 +364,47 @@ describe("every request to the admin API", () => {
       const { headers } = await api.admin("GET", path);
       expect(headers.get("Cache-Control"), path).toBe("no-store");
     }
+  });
+
+  it("is answered so also after a change and after each failure", async () => {
+    const word = { word: "こと" };
+    const failing = () => {
+      throw new Error("broken for the test");
+    };
+    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    const replies = [
+      await api.admin("POST", "/excluded-words", word),
+      await api.admin("POST", "/excluded-words", word),
+      await api.admin("POST", "/excluded-words", {}),
+      await api.admin("GET", "/settings", undefined, {
+        DB: { prepare: failing, batch: failing },
+        ...ACCESS_SETTINGS,
+      }),
+    ];
+
+    expect(replies.map(({ status }) => status)).toEqual([201, 409, 400, 500]);
+    for (const { headers } of replies) {
+      expect(headers.get("Cache-Control")).toBe("no-store");
+    }
+  });
+
+  it("reads nothing when it is refused", async () => {
+    const touched = vi.fn(() => {
+      throw new Error("the database must not be touched");
+    });
+
+    const { status } = await api.send(
+      "GET",
+      "/api/admin/settings",
+      {},
+      {
+        DB: { prepare: touched, batch: touched },
+        ...ACCESS_SETTINGS,
+      },
+    );
+
+    expect(status).toBe(403);
+    expect(touched).not.toHaveBeenCalled();
   });
 
   it("may change something only from the Worker's own pages", async () => {

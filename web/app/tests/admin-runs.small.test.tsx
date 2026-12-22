@@ -8,6 +8,7 @@ import {
   DONE,
   fakeAdminApi,
   held,
+  loseFocus,
   renderAdmin,
   section,
   status,
@@ -105,6 +106,55 @@ describe("the list of the runs", () => {
     expect(section("解析の状態").queryByText("読み込み中")).toBeNull();
   });
 
+  test("stays with the failure when it could not be read again, until it can", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const api = await renderAdmin();
+    const refresh = async () => {
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      await settle();
+    };
+    api.fetchRuns.mockRejectedValue(new Error("500"));
+    await refresh();
+    expect(rows()).toHaveLength(1);
+    const alert = screen.getByRole("alert");
+    const again = button("再読み込み");
+    again.focus();
+
+    // The same elements: one that comes again is announced again, and loses the focus.
+    await refresh();
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(document.activeElement).toBe(again);
+
+    api.fetchRuns.mockResolvedValue([DONE]);
+    await refresh();
+    expect(alerts()).toEqual([]);
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "解析の状態" }),
+    );
+  });
+
+  test("leaves the focus where it is when it can be read again", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const api = await renderAdmin();
+    api.fetchRuns.mockRejectedValueOnce(new Error("500"));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    await settle();
+    const word = screen.getByRole("textbox", { name: "語" });
+    word.focus();
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    await settle();
+
+    expect(alerts()).toEqual([]);
+    expect(document.activeElement).toBe(word);
+  });
+
   test("is not read any more after the page went away", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await renderAdmin();
@@ -180,11 +230,48 @@ describe("updating now", () => {
     await renderAdmin(api);
 
     await click(button("今すぐ更新"));
+    await click(button("今すぐ更新"));
     expect(button("今すぐ更新").disabled).toBe(true);
+    expect(api.requestAnalysis).toHaveBeenCalledTimes(1);
     expect(status()).toBe("");
     await accept();
 
     expect(button("今すぐ更新").disabled).toBe(false);
+  });
+
+  test("cannot be asked for again until the list was read after the request", async () => {
+    const api = await renderAdmin();
+    const { send: read, accept } = held();
+    api.fetchRuns.mockImplementation(async () => {
+      await read();
+      return [DONE];
+    });
+    // It is disabled at once, and stays so.
+    api.requestAnalysis.mockImplementation(() => {
+      loseFocus();
+      return Promise.resolve();
+    });
+    button("今すぐ更新").focus();
+
+    await click(button("今すぐ更新"));
+
+    expect(status()).not.toBe("");
+    expect(button("今すぐ更新").disabled).toBe(true);
+    // The button cannot take the focus back, so the section does.
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "解析の状態" }),
+    );
+    await accept();
+    expect(button("今すぐ更新").disabled).toBe(false);
+  });
+
+  test("cannot be asked for between a change and the list that has its request", async () => {
+    const api = await renderAdmin();
+    api.fetchRuns.mockReturnValue(new Promise(() => undefined));
+
+    await click(section("アカウント").getByRole("button", { name: "保存" }));
+
+    expect(button("今すぐ更新").disabled).toBe(true);
   });
 
   test.each<{ kind: FailureKind; reason: string }>([
