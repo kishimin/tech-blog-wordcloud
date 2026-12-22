@@ -125,10 +125,10 @@ export const ViewingPage = ({
               PNG をダウンロード
             </button>
           </div>
-          <p className="progress" role="status">
-            {progress}
+          {/* Always here: a live region that comes with its text is not announced. */}
+          <p className={unanalyzed ? "notice" : "progress"} role="status">
+            {unanalyzed ? "まだ解析されていません" : progress}
           </p>
-          {unanalyzed ? <p className="notice">まだ解析されていません</p> : null}
           {retry === undefined ? null : (
             <div className="notice">
               <p role="alert">読み込めませんでした</p>
