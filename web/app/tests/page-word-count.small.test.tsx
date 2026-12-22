@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { ALL, button, click, renderPage, type, wordsOf } from "./support/page";
+import {
+  ALL,
+  button,
+  click,
+  QIITA,
+  renderPage,
+  type,
+  wordsOf,
+} from "./support/page";
 
 const field = () =>
   screen.getByRole<HTMLInputElement>("textbox", {
@@ -69,6 +77,19 @@ describe("the word count", () => {
       expect.any(HTMLCanvasElement),
       "wordcloud-all-all-40.png",
     );
+  });
+
+  test("keeps the last count when the unit changes while it is wrong", async () => {
+    const { renderer } = await renderPage();
+    await type(field(), "40");
+    await type(field(), "301");
+
+    await click(screen.getByRole("tab", { name: "媒体" }));
+
+    expect(renderer.latest().words).toStrictEqual(wordsOf(QIITA, 40));
+    expect(window.location.search).toBe("?type=source&key=qiita&limit=40");
+    expect(field().value).toBe("301");
+    expect(field().getAttribute("aria-invalid")).toBe("true");
   });
 
   test("drops the reason once it is corrected", async () => {
