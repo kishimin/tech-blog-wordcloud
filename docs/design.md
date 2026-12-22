@@ -325,7 +325,7 @@ async def analyze(
 | 対象 | 対策 |
 | --- | --- |
 | 管理サイト | Cloudflare Access のアプリケーションで `/admin*` と `/api/admin/*` を保護し、許可はオーナーのメールアドレス 1 つ |
-| 管理サイトの配信 | Worker の `/admin` と `/admin/*` は、管理用 API と同じ JWT の検証を通ったときだけ Static Assets（`ASSETS`）を返す。失敗は 403。`Content-Security-Policy: frame-ancestors 'none'` を付け、他サイトの画面に重ねて操作させられないようにする。スクリプトとスタイルは閲覧画面と同じ場所（`/assets/`）に置き、誰でも読めるので、秘密を書かない。Static Assets より先に Worker を動かす設定（`run_worker_first` に `/admin`・`/admin/*`・`/api/*`）は #9 で書く |
+| 管理サイトの配信 | Worker の `/admin` と `/admin/*` は、管理用 API と同じ JWT の検証を通ったときだけ Static Assets（`ASSETS`）を返す。失敗は 403。`Content-Security-Policy: frame-ancestors 'none'` を付け、他サイトの画面に重ねて操作させられないようにする。スクリプトとスタイルは閲覧画面と同じ場所（`/assets/`）に置き、誰でも読めるので、秘密を書かない。`wrangler.jsonc` の `run_worker_first` に `/admin`・`/admin/*`・`/api/*` を書き、Static Assets より先に Worker を動かす |
 | 管理用 API | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵（`<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`）で検証する。RS256 の署名、`iss = ACCESS_TEAM_DOMAIN`、`aud` に `ACCESS_AUD` を含むこと、期限をすべて確かめる。失敗は 403。`ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無い・空なら、すべて 403 にする |
 | 管理用 API への他サイトからの要求 | Access の cookie はブラウザが自動で送るので、`GET` 以外で `Origin` が Worker 自身と違う要求は、JWT が正しくても 403 にする。ブラウザは他サイトへの変更の要求に必ず `Origin` を付けるので、`Origin` が無い要求は通す |
 | 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`workflow_ref = kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main` をすべて確かめる。失敗は 401 |
@@ -423,8 +423,13 @@ Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブ�
   - ビルドコマンド: `bun install --frozen-lockfile && bun run build`
   - デプロイコマンド: `bunx wrangler d1 migrations apply DB --remote && bunx wrangler deploy`
   - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
-- `wrangler.jsonc` は、Static Assets の指定も含めて、デプロイの Issue（#9）で作る。それまで閲覧画面は配信されない。Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`）、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
-  Worker の secret は使わない。
+- ビルドの出力は、閲覧画面が `app/dist/index.html`、管理サイトが `app/dist/admin/index.html`、Worker が `worker/dist/index.js` である。
+  Worker のビルドは `wrangler deploy --dry-run` で行い、Cloudflare へ送らずに、束ねられないコードと誤った設定をデプロイの前に見つける。
+- `web/wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`、束縛名 `ASSETS`）、D1（3.1）、
+  `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。Worker の secret は使わない。
+- 手元で Worker を動かすときの `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` は、`web/.dev.vars.example` を `web/.dev.vars` へ写して使う（ADR-0075）。
+  架空の値なので、手元の Worker は本番のチームのトークンを受け付けない。
+- wrangler は `web/package.json` で版を固定する。`bunx` は導入済みの版を使う。
 
 Cloudflare 側は次のとおり作成済みである（2026-12-17）。
 
@@ -444,8 +449,13 @@ Access の設定に漏れがあった場合の二重の守りになる。
 
 ## 8.1 Workers Builds の確認事項
 
-Workers Builds が自動で作るビルド用のトークンに D1 の編集権限があるかは、まだ確かめていない。デプロイの Issue で確かめ、
-無ければマイグレーションをデプロイの前に別の方法で適用する（その方法は、トークンを増やさないものに限る）。
+Workers Builds が自動で作るビルド用のトークンに、D1 の編集権限は**無い**（2026-12-23 に[公式文書](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)で確認。文書の更新日は 2026-12-09）。
+文書が挙げる権限は、Account Settings（読み取り）、Workers Scripts・Workers KV Storage・Workers R2 Storage・Workers Routes（編集）、
+User Details・Memberships（読み取り）である。実物のトークンは、連携（#10 の手順 4）の前なのでまだ見ていない。
+
+このままでは、デプロイコマンドの前半（マイグレーションの適用）が失敗し、`&&` の後ろの Worker のデプロイは行われない。
+そこで、#10 の手順 4 で、自動で作られたトークンにアカウントの D1 の「編集」を足す。既にあるトークンの権限を足すだけなので、トークンは増えず、
+GitHub にも Worker にも値を置かない（NFR-3）。マイグレーションは Workers Builds が適用する（NFR-14）。
 
 ## 9. 未決事項と確かめること
 
@@ -455,7 +465,7 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。1 秒を超えたら、NFR-5 を満たしていないと PR に書き、Issue を立てる。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
 | `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#10 の手順 5 の後に本番で測り、超えるなら登録を分ける |
 | Access の宛先がパスの配下まで含むか | #10 の手順 5 の後に確かめる（8 章） |
-| Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
+| Workers Builds のビルド用トークンの D1 権限 | 公式文書では無い。#10 の手順 4 で足し、最初のデプロイの記録で、マイグレーションが適用されたことを確かめる（8.1） |
 | GitHub の `schedule` の遅れ | #10 の手順 5 の後に実測し、20 分の目標に収まらなければ Issue を立てる |
 
 ## 10. 要件との対応
