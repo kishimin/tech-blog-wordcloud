@@ -325,7 +325,7 @@ async def analyze(
 | 対象 | 対策 |
 | --- | --- |
 | 管理サイト | Cloudflare Access のアプリケーションで `/admin*` と `/api/admin/*` を保護し、許可はオーナーのメールアドレス 1 つ |
-| 管理サイトの配信 | Worker の `/admin` と `/admin/*` は、管理用 API と同じ JWT の検証を通ったときだけ Static Assets（`ASSETS`）を返す。失敗は 403。Static Assets より先に Worker を動かす設定（`run_worker_first` に `/admin`・`/admin/*`・`/api/*`）は #9 で書く |
+| 管理サイトの配信 | Worker の `/admin` と `/admin/*` は、管理用 API と同じ JWT の検証を通ったときだけ Static Assets（`ASSETS`）を返す。失敗は 403。`Content-Security-Policy: frame-ancestors 'none'` を付け、他サイトの画面に重ねて操作させられないようにする。スクリプトとスタイルは閲覧画面と同じ場所（`/assets/`）に置き、誰でも読めるので、秘密を書かない。Static Assets より先に Worker を動かす設定（`run_worker_first` に `/admin`・`/admin/*`・`/api/*`）は #9 で書く |
 | 管理用 API | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵（`<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`）で検証する。RS256 の署名、`iss = ACCESS_TEAM_DOMAIN`、`aud` に `ACCESS_AUD` を含むこと、期限をすべて確かめる。失敗は 403。`ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無い・空なら、すべて 403 にする |
 | 管理用 API への他サイトからの要求 | Access の cookie はブラウザが自動で送るので、`GET` 以外で `Origin` が Worker 自身と違う要求は、JWT が正しくても 403 にする。ブラウザは他サイトへの変更の要求に必ず `Origin` を付けるので、`Origin` が無い要求は通す |
 | 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`workflow_ref = kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main` をすべて確かめる。失敗は 401 |
