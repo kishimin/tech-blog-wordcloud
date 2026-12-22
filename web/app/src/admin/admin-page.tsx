@@ -75,7 +75,8 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
     const saved = savedHere?.read === read ? savedHere.settings : read;
     return {
       saved,
-      busy,
+      // Until they are read again, `saved` may be older than what a lost answer left saved.
+      busy: busy || settings.loading || settings.failed,
       onSave: (part: Partial<Settings>) => {
         void save(read, { ...saved, ...part });
       },
