@@ -430,6 +430,10 @@ Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブ�
 - 手元で Worker を動かすときの `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` は、`web/.dev.vars.example` を `web/.dev.vars` へ写して使う（ADR-0075）。
   架空の値なので、手元の Worker は本番のチームのトークンを受け付けない。
 - wrangler は `web/package.json` で版を固定する。`bunx` は導入済みの版を使う。
+- Bun は `web/package.json` の `packageManager` で CI と同じ版に固定する。指定しないと Workers Builds は自身の既定の版を使い、
+  CI で確かめていない版でビルドすることになる。CI の版を上げるときは一緒に上げる。
+- `wrangler.jsonc` の `send_metrics` は `false` にする。PR の検査でも wrangler を動かすので、検査から Cloudflare へ利用状況を送らないためである。
+- `compatibility_date` は、Worker のテストが Miniflare に渡す日付と同じにする。上げるときは両方を上げ、テストで確かめる。
 
 Cloudflare 側は次のとおり作成済みである（2026-12-17）。
 
