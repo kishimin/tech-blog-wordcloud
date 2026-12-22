@@ -5,7 +5,7 @@ const MAX_FONT_SIZE = 120;
 const MIN_FONT_SIZE = 14;
 // Below it the sizes can no longer tell the frequencies apart.
 const LOWEST_LARGEST_SIZE = 2;
-/** The words around a word keep a cell of the library's grid away from it. */
+/** The library takes a whole cell of its grid, even where a word covers a part of it. */
 const MARGIN = 8;
 // Chosen by trial: no word of the distributions of #20 had to be shrunk, and the cloud of
 // ordinary text kept its look.
@@ -40,9 +40,7 @@ export const fontSizes = (words: readonly Word[]): number[] => {
     const smallest = Math.min(MIN_FONT_SIZE, largest / 2);
     return measured.map(({ width, position }) => ({
       width,
-      // Whole, because Chromium reuses a font of a close size: a fraction would be drawn
-      // with whichever was used before, and the same words would not always give the same
-      // image.
+      // Whole, as they are drawn, so that the room is reckoned with the same sizes.
       size: Math.round(smallest + (largest - smallest) * position),
     }));
   };
