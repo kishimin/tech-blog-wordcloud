@@ -1,10 +1,11 @@
-import { useCallback, useMemo, type JSX } from "react";
+import { useCallback, useMemo, useRef, useState, type JSX } from "react";
 import type { RenderCloud } from "./cloud-renderer";
 import { formatJapanTime } from "./japan-time";
+import { pngName } from "./png-name";
 import type { PublicApi } from "./public-api";
 import type { SavePng } from "./save-png";
 import { Statistics } from "./statistics";
-import { ALL_UNIT } from "./units";
+import { ALL_UNIT, type Word } from "./units";
 import { useLoaded } from "./use-loaded";
 import { WordCloud } from "./word-cloud";
 import { DEFAULT_WORD_COUNT } from "./word-count";
@@ -12,6 +13,7 @@ import { DEFAULT_WORD_COUNT } from "./word-count";
 export const ViewingPage = ({
   api,
   renderCloud,
+  savePng,
 }: {
   readonly api: PublicApi;
   readonly renderCloud: RenderCloud;
@@ -28,8 +30,19 @@ export const ViewingPage = ({
     () => detail?.words.slice(0, DEFAULT_WORD_COUNT),
     [detail],
   );
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [drawnWords, setDrawnWords] = useState<readonly Word[]>();
+  // Compared while rendering: an effect would leave a moment in which the old or half
+  // drawn picture could still be saved.
+  const drawn = words !== undefined && drawnWords === words;
   const analyzedAt =
     listing.status === "ready" ? listing.value.analyzedAt : null;
+  let progress = "";
+  if (detail === undefined) {
+    progress = "読み込み中";
+  } else if (!drawn) {
+    progress = "描画中";
+  }
 
   return (
     <>
@@ -40,14 +53,30 @@ export const ViewingPage = ({
         )}
       </header>
       <main>
-        <p role="status">{detail === undefined ? "読み込み中" : ""}</p>
+        <div className="controls">
+          <button
+            type="button"
+            className="download"
+            disabled={!drawn}
+            onClick={() => {
+              if (canvas.current !== null) {
+                savePng(canvas.current, pngName(ALL_UNIT, DEFAULT_WORD_COUNT));
+              }
+            }}
+          >
+            PNG をダウンロード
+          </button>
+        </div>
+        <p role="status">{progress}</p>
         {detail === undefined || words === undefined ? null : (
           <>
             <div className="card">
               <WordCloud
+                ref={canvas}
                 label={detail.label}
                 words={words}
                 renderCloud={renderCloud}
+                onDrawn={setDrawnWords}
               />
             </div>
             <Statistics stats={detail.stats} />
