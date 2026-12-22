@@ -15,6 +15,7 @@ export default defineConfig(
       "**/dist/**",
       "**/reports/**",
       "**/.stryker-tmp/**",
+      "**/.wrangler/**",
       // Plain JavaScript is outside the TypeScript project that the type-aware rules read.
       "eslint.config.mjs",
     ],
