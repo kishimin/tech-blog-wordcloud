@@ -3,11 +3,18 @@ import type { UnitDetail, UnitListing, UnitRef } from "./units";
 
 export type Fetch = (
   url: string,
-  init: { readonly signal: AbortSignal },
+  init: {
+    readonly signal: AbortSignal;
+    readonly cache: "default" | "no-cache";
+  },
 ) => Promise<Response>;
 
 export interface PublicApi {
-  readonly fetchUnits: (signal: AbortSignal) => Promise<UnitListing>;
+  /** `again` asks the server, so that a cached list is not handed out once more. */
+  readonly fetchUnits: (
+    signal: AbortSignal,
+    again: boolean,
+  ) => Promise<UnitListing>;
   readonly fetchUnit: (
     unit: UnitRef,
     signal: AbortSignal,
@@ -17,15 +24,22 @@ export interface PublicApi {
 const UNITS_PATH = "/api/public/units";
 
 export const createPublicApi = (fetch: Fetch): PublicApi => {
-  const read = async (path: string, signal: AbortSignal): Promise<unknown> => {
-    const response = await fetch(path, { signal });
+  const read = async (
+    path: string,
+    signal: AbortSignal,
+    cache: "default" | "no-cache" = "default",
+  ): Promise<unknown> => {
+    const response = await fetch(path, { signal, cache });
     if (!response.ok) {
       throw new Error(`the API answered ${String(response.status)}`);
     }
     return response.json();
   };
   return {
-    fetchUnits: async (signal) => readListing(await read(UNITS_PATH, signal)),
+    fetchUnits: async (signal, again) =>
+      readListing(
+        await read(UNITS_PATH, signal, again ? "no-cache" : "default"),
+      ),
     fetchUnit: async ({ type, key }, signal) =>
       readUnit(
         await read(`${UNITS_PATH}/${type}/${encodeURIComponent(key)}`, signal),

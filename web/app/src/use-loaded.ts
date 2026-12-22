@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-export type Load<T> = (signal: AbortSignal) => Promise<T>;
+/** `again` is true when the same `load` is asked for once more by `retry`. */
+export type Load<T> = (signal: AbortSignal, again: boolean) => Promise<T>;
 
 export type Loaded<T> =
   | { readonly status: "loading" }
@@ -16,11 +17,14 @@ interface Settled<T> {
 /**
  * Reads what `load` returns, again whenever `load` changes or `retry` is called. A response
  * that arrives after another read took its place is never shown. Without a `load`, nothing
- * is read.
+ * is read. `last` is what the same `load` returned before, kept while it is read again.
  */
 export const useLoaded = <T>(
   load: Load<T> | undefined,
-): Loaded<T> & { readonly retry: () => void } => {
+): Loaded<T> & {
+  readonly last: T | undefined;
+  readonly retry: () => void;
+} => {
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<Settled<T>>();
   useEffect(() => {
@@ -33,7 +37,7 @@ export const useLoaded = <T>(
         setSettled({ load, attempt, result });
       }
     };
-    void load(controller.signal).then(
+    void load(controller.signal, attempt > 0).then(
       (value) => {
         settle({ status: "ready", value });
       },
@@ -51,8 +55,15 @@ export const useLoaded = <T>(
     settled.attempt === attempt
       ? settled.result
       : { status: "loading" };
+  const last =
+    settled !== undefined &&
+    settled.load === load &&
+    settled.result.status === "ready"
+      ? settled.result.value
+      : undefined;
   return {
     ...current,
+    last,
     retry: () => {
       setAttempt((previous) => previous + 1);
     },

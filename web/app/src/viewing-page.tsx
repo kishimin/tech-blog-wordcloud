@@ -29,7 +29,7 @@ export const ViewingPage = ({
   readonly reloadPage: () => void;
 }): JSX.Element => {
   const [shared] = useState(() => readPageUrl(window.location.search));
-  const { listing, units, selected, choose, unit } = useUnitChoice(
+  const { listing, known, units, selected, choose, unit } = useUnitChoice(
     api,
     shared.unit,
   );
@@ -62,10 +62,9 @@ export const ViewingPage = ({
 
   const unanalyzed = listing.status === "ready" && units.length === 0;
   let retry: (() => void) | undefined;
-  if (listing.status === "failed") {
+  // The list also after a unit failed, because the unit may be gone from it.
+  if (listing.status === "failed" || unit.status === "failed") {
     retry = listing.retry;
-  } else if (unit.status === "failed") {
-    retry = unit.retry;
   } else if (fontFailed) {
     retry = reloadPage;
   }
@@ -81,11 +80,7 @@ export const ViewingPage = ({
 
   return (
     <>
-      <PageHeader
-        analyzedAt={
-          listing.status === "ready" ? listing.value.analyzedAt : null
-        }
-      />
+      <PageHeader analyzedAt={known?.analyzedAt ?? null} />
       <main>
         <UnitTabs
           selected={selectedType}

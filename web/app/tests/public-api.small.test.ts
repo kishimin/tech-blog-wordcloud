@@ -35,7 +35,7 @@ describe("fetchUnits", () => {
   test("reads the list of units", async () => {
     const { api, requests } = answering(json(listing));
 
-    await expect(api.fetchUnits(signal)).resolves.toStrictEqual({
+    await expect(api.fetchUnits(signal, false)).resolves.toStrictEqual({
       analyzedAt: "2026-12-17T21:03:12Z",
       units: [
         { type: "all", key: "all", label: "全記事" },
@@ -63,7 +63,7 @@ describe("fetchUnits", () => {
   test("reads the list from before the first analysis", async () => {
     const { api } = answering(json({ analyzedAt: null, units: [] }));
 
-    await expect(api.fetchUnits(signal)).resolves.toStrictEqual({
+    await expect(api.fetchUnits(signal, false)).resolves.toStrictEqual({
       analyzedAt: null,
       units: [],
     });
@@ -83,13 +83,13 @@ describe("fetchUnits", () => {
   ])("fails on a list of another shape: %j", async (body) => {
     const { api } = answering(json(body));
 
-    await expect(api.fetchUnits(signal)).rejects.toThrow("unexpected");
+    await expect(api.fetchUnits(signal, false)).rejects.toThrow("unexpected");
   });
 
   test("fails on a status other than 200, even with a list in the body", async () => {
     const { api } = answering(() => Response.json(listing, { status: 500 }));
 
-    await expect(api.fetchUnits(signal)).rejects.toThrow("500");
+    await expect(api.fetchUnits(signal, false)).rejects.toThrow("500");
   });
 });
 

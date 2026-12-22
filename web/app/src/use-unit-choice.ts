@@ -12,19 +12,24 @@ const findUnit = (
 /** The list of units, the one of them to show, and what the API holds of it. */
 export const useUnitChoice = (api: PublicApi, initial: UnitRef) => {
   const listing = useLoaded(api.fetchUnits);
-  const units = listing.status === "ready" ? listing.value.units : [];
+  // The list from before stays on the screen while it is read again.
+  const known = listing.status === "ready" ? listing.value : listing.last;
+  const units = known?.units ?? [];
   const [requested, choose] = useState<UnitRef>(initial);
   // All articles when the requested unit is not listed. The first unit covers the days on
   // which the API has no unit of all articles (docs/design.md 3.3).
   const selected =
     findUnit(units, requested) ?? findUnit(units, ALL_UNIT) ?? units[0];
+  // Not from a list that is being read again, which may no longer have the unit. The unit
+  // is read once the new list is here.
+  const readable = listing.status === "ready" ? selected : undefined;
   const loadUnit = useMemo(
     () =>
-      selected === undefined
+      readable === undefined
         ? undefined
-        : (signal: AbortSignal) => api.fetchUnit(selected, signal),
-    [api, selected],
+        : (signal: AbortSignal) => api.fetchUnit(readable, signal),
+    [api, readable],
   );
   const unit = useLoaded(loadUnit);
-  return { listing, units, selected, choose, unit };
+  return { listing, known, units, selected, choose, unit };
 };
