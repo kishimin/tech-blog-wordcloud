@@ -17,7 +17,10 @@ const WORKERS = Math.min(8, Math.max(1, Math.floor(cpus().length / 2)));
 export default {
   testDir: "..",
   // Listed by name, because other runners own the other files of acceptance/ (ADR-0069).
-  testMatch: ["**/acceptance/viewing-page.large.test.ts"],
+  testMatch: [
+    "**/acceptance/viewing-page.large.test.ts",
+    "**/acceptance/admin-site.large.test.ts",
+  ],
   // acceptance/ is outside this workspace, so its imports are resolved by `paths`.
   tsconfig: fileURLToPath(new URL("tsconfig.json", import.meta.url)),
   outputDir: "reports/playwright",

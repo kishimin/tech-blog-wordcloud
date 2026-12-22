@@ -16,6 +16,7 @@ export default defineConfig({
       "*/{src,tests}/**/*.{test,spec}.{ts,tsx}",
       // Listed by name, because other runners own the other files there (ADR-0069).
       "../acceptance/worker-api.medium.test.ts",
+      "../acceptance/admin-api.medium.test.ts",
     ],
     coverage: {
       provider: "v8",
