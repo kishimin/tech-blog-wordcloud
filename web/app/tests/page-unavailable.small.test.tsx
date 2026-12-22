@@ -146,6 +146,24 @@ describe("when the public API cannot be read", () => {
     );
   });
 
+  test.each(["list", "unit"])(
+    "keeps the focus in the page after asking to read the %s again",
+    async (target) => {
+      const api = fakeApi();
+      if (target === "list") {
+        api.fetchUnits.mockRejectedValueOnce(new Error("500"));
+      } else {
+        api.fetchUnit.mockRejectedValueOnce(new Error("500"));
+      }
+      await renderPage({ api });
+
+      await click(button("再読み込み"));
+
+      // The button is gone, and the focus would fall back to the whole document.
+      expect(document.activeElement).toBe(screen.getByRole("tabpanel"));
+    },
+  );
+
   test("tells that it is reading again while a retry is under way", async () => {
     const api = fakeApi();
     api.fetchUnits.mockRejectedValueOnce(new Error("500"));
