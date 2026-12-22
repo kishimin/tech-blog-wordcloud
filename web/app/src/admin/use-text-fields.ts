@@ -21,6 +21,7 @@ export const useTextFields = <Name extends string>(
   readonly submit: () => Texts<Name> | undefined;
   /** Marks one input as wrong for a reason that only the server knows. */
   readonly refuse: (name: Name, reason: string) => void;
+  /** Empties the inputs that `submit` took. */
   readonly clear: () => void;
 } => {
   const [texts, setTexts] = useState(initial);
@@ -67,7 +68,6 @@ export const useTextFields = <Name extends string>(
     },
     clear: () => {
       setTexts(initial);
-      setReasons({});
     },
   };
 };

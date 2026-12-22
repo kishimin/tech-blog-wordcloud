@@ -3,10 +3,6 @@ import type { useLoaded } from "../use-loaded";
 
 export type Source<T> = ReturnType<typeof useLoaded<T>>;
 
-/** What was read last, also while it is being read again. */
-export const valueOf = <T,>(source: Source<T>): T | undefined =>
-  source.status === "ready" ? source.value : source.last;
-
 /** One card of the site. `children` shows what `source` read. */
 export const Section = <T,>({
   id,
@@ -27,7 +23,8 @@ export const Section = <T,>({
   readonly children: (value: T) => ReactNode;
 }): JSX.Element => {
   const section = useRef<HTMLElement>(null);
-  const value = valueOf(source);
+  // Also what was read before, while it is being read again.
+  const value = source.last;
   const titleId = `${id}-title`;
   return (
     <section
