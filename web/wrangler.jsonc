@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tech-blog-wordcloud",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Both are written out, so that a changed default cannot open an address that Access
+  // does not guard.
+  "workers_dev": true,
+  "preview_urls": false,
+  // Every build of a pull request runs wrangler, and a check must not report to Cloudflare.
+  "send_metrics": false,
+  "assets": {
+    "directory": "app/dist",
+    "binding": "ASSETS",
+    // Without these, the assets would answer first and give the admin page to anyone. An
+    // encoded path (/%61dmin/) does not match, but is redirected to one that does.
+    "run_worker_first": ["/admin", "/admin/*", "/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tech-blog-wordcloud",
+      "database_id": "046bf05c-7c82-4832-913c-d58eafc12023"
+    }
+  ],
+  // These are deployed as they are, and they are identifiers, not secrets. The values for
+  // development belong in .dev.vars (ADR-0075).
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://misty-hall-1743.cloudflareaccess.com",
+    "ACCESS_AUD": "6f188fb46308d295ab538e32ad868b27e5eb03e376a9a7b1d2391239c29bc499"
+  }
+}
