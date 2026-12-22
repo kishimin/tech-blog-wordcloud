@@ -15,8 +15,17 @@ const renderCloud = createRenderCloud({
   loadFont: (font, text) => document.fonts.load(font, text),
 });
 
+const reloadPage = (): void => {
+  window.location.reload();
+};
+
 createRoot(document.getElementById("root") ?? document.body).render(
   <StrictMode>
-    <ViewingPage api={api} renderCloud={renderCloud} savePng={savePng} />
+    <ViewingPage
+      api={api}
+      renderCloud={renderCloud}
+      savePng={savePng}
+      reloadPage={reloadPage}
+    />
   </StrictMode>,
 );

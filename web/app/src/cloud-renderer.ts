@@ -3,11 +3,15 @@ import { fontSizes } from "./font-sizes";
 import type { Word } from "./units";
 import { wordColor } from "./word-color";
 
-/** Draws the words, calls `onDrawn` once at the end, and returns how to cancel. */
+/**
+ * Draws the words, calls `onDrawn` once at the end, and returns how to cancel. Calls
+ * `onFailed` instead when the font cannot be read, unless cancelled before.
+ */
 export type RenderCloud = (
   canvas: HTMLCanvasElement,
   words: readonly Word[],
   onDrawn: () => void,
+  onFailed: () => void,
 ) => () => void;
 
 export interface CloudLibraries {
@@ -50,13 +54,10 @@ const options = (words: readonly Word[]): WordCloudOptions => {
 
 export const createRenderCloud =
   ({ wordCloud, loadFont }: CloudLibraries): RenderCloud =>
-  (canvas, words, onDrawn) => {
+  (canvas, words, onDrawn, onFailed) => {
     let cancelled = false;
     let stop = (): void => undefined;
-    const draw = async (): Promise<void> => {
-      const text = words.map(([word]) => word).join("") + MEASURED_LETTERS;
-      // A font that cannot be read must not leave the page drawing forever.
-      await loadFont(FONT_TO_READ, text).catch(() => undefined);
+    const draw = (): void => {
       if (cancelled) {
         return;
       }
@@ -67,7 +68,13 @@ export const createRenderCloud =
       };
       wordCloud(canvas, options(words));
     };
-    void draw();
+    const text = words.map(([word]) => word).join("") + MEASURED_LETTERS;
+    void loadFont(FONT_TO_READ, text).then(draw, () => {
+      // Never drawn in another font: the picture would differ from reader to reader.
+      if (!cancelled) {
+        onFailed();
+      }
+    });
     return () => {
       cancelled = true;
       stop();

@@ -9,7 +9,7 @@ import type { SavePng } from "./save-png";
 import { Statistics } from "./statistics";
 import { UnitPicker } from "./unit-picker";
 import { PANEL_ID, tabId, UnitTabs } from "./unit-tabs";
-import { UNIT_TYPES } from "./units";
+import { UNIT_TYPES, type Word } from "./units";
 import { useUnitChoice } from "./use-unit-choice";
 import { useWordCount } from "./use-word-count";
 import { WordCloud, type DrawnCloud } from "./word-cloud";
@@ -20,10 +20,13 @@ export const ViewingPage = ({
   api,
   renderCloud,
   savePng,
+  reloadPage,
 }: {
   readonly api: PublicApi;
   readonly renderCloud: RenderCloud;
   readonly savePng: SavePng;
+  /** Loads the whole page again, which is the only way to read a failed font again. */
+  readonly reloadPage: () => void;
 }): JSX.Element => {
   const [shared] = useState(() => readPageUrl(window.location.search));
   const { listing, units, selected, choose, unit } = useUnitChoice(
@@ -53,6 +56,9 @@ export const ViewingPage = ({
   // drawn picture could still be saved.
   const finished =
     words !== undefined && drawnCloud?.words === words ? drawnCloud : undefined;
+  // Kept by the words, because other words may need other faces of the font, which may read.
+  const [undrawnWords, setUndrawnWords] = useState<readonly Word[]>();
+  const fontFailed = words !== undefined && undrawnWords === words;
 
   const unanalyzed = listing.status === "ready" && units.length === 0;
   let retry: (() => void) | undefined;
@@ -60,6 +66,8 @@ export const ViewingPage = ({
     retry = listing.retry;
   } else if (unit.status === "failed") {
     retry = unit.retry;
+  } else if (fontFailed) {
+    retry = reloadPage;
   }
   let progress = "";
   if (retry === undefined && !unanalyzed) {
@@ -132,15 +140,18 @@ export const ViewingPage = ({
           )}
           {detail === undefined || words === undefined ? null : (
             <>
-              <div className="card">
-                <WordCloud
-                  // Of the unit, however few of its words are drawn.
-                  description={cloudDescription(detail.label, detail.words)}
-                  words={words}
-                  renderCloud={renderCloud}
-                  onDrawn={setDrawnCloud}
-                />
-              </div>
+              {fontFailed ? null : (
+                <div className="card">
+                  <WordCloud
+                    // Of the unit, however few of its words are drawn.
+                    description={cloudDescription(detail.label, detail.words)}
+                    words={words}
+                    renderCloud={renderCloud}
+                    onDrawn={setDrawnCloud}
+                    onFailed={setUndrawnWords}
+                  />
+                </div>
+              )}
               <Statistics stats={detail.stats} />
             </>
           )}

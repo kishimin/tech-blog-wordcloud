@@ -14,21 +14,31 @@ export const WordCloud = ({
   words,
   renderCloud,
   onDrawn,
+  onFailed,
 }: {
   /** The text alternative of the picture. */
   readonly description: string;
   readonly words: readonly Word[];
   readonly renderCloud: RenderCloud;
   readonly onDrawn: (cloud: DrawnCloud) => void;
+  /** Told the words that could not be drawn. */
+  readonly onFailed: (words: readonly Word[]) => void;
 }): JSX.Element => {
   // Draws on the canvas when it appears and when the words change, and cancels before that
   // and when the canvas goes away.
   const draw = useCallback(
     (canvas: HTMLCanvasElement) =>
-      renderCloud(canvas, words, () => {
-        onDrawn({ canvas, words });
-      }),
-    [words, renderCloud, onDrawn],
+      renderCloud(
+        canvas,
+        words,
+        () => {
+          onDrawn({ canvas, words });
+        },
+        () => {
+          onFailed(words);
+        },
+      ),
+    [words, renderCloud, onDrawn, onFailed],
   );
   return (
     <canvas
