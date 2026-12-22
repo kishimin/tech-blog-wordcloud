@@ -4,5 +4,7 @@ import type { z } from "zod";
 export function issueMessage(error: z.ZodError, subject = "body"): string {
   const [issue] = error.issues;
   const path = issue?.path.map(String).join(".") ?? "";
-  return `${path === "" ? subject : path}: ${issue?.code ?? "invalid"}`;
+  // Only the wording of this project's own checks is known to hold no value.
+  const reason = issue?.code === "custom" ? issue.message : issue?.code;
+  return `${path === "" ? subject : path}: ${reason ?? "invalid"}`;
 }

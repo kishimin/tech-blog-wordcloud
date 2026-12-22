@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { adminRoutes } from "./admin-routes";
 import { adminSite } from "./admin-site";
 import { ApiError, errorResponse, notFound } from "./errors";
 import { internalRoutes } from "./internal-routes";
@@ -11,6 +12,7 @@ export type { AppOptions, Env } from "./types";
 export function createApp(options: AppOptions): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.route("/api/internal", internalRoutes(options));
+  app.route("/api/admin", adminRoutes(options));
   app.route("/admin", adminSite(options));
   app.route("/api/public", publicRoutes());
   app.notFound(() => errorResponse(notFound()));

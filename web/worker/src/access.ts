@@ -40,3 +40,19 @@ export function accessAuth(options: AccessOptions): MiddlewareHandler<AppEnv> {
     await next();
   };
 }
+
+/**
+ * Refuses a change that a page of another site sends. The browser adds the cookie of Access
+ * to it by itself, so its token is valid.
+ */
+export const sameOriginChanges: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const origin = c.req.header("Origin");
+  if (
+    c.req.method !== "GET" &&
+    origin !== undefined &&
+    origin !== new URL(c.req.url).origin
+  ) {
+    throw forbidden();
+  }
+  await next();
+};
