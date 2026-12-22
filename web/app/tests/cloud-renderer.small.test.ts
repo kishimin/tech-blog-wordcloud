@@ -67,7 +67,9 @@ describe("createRenderCloud", () => {
     expect(options).toMatchObject({
       list: [
         ["設計", 120, 0],
-        ["試験", expect.closeTo(88.95, 2), 1],
+        // Chromium caches a font by its size to a hundredth of a px, so a fraction would
+        // be drawn at whichever size close to it came first (from 88.95 here).
+        ["試験", 89, 1],
         ["配信", 14, 2],
       ],
       shrinkToFit: true,
