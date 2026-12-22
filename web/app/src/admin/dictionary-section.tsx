@@ -6,9 +6,10 @@ import {
   checkTerm,
 } from "./input-reasons";
 import { POS_LABELS } from "./labels";
-import { Section, type Source } from "./section";
+import { Section } from "./section";
 import type { Entry, EntryPos } from "./settings";
 import { TextField } from "./text-field";
+import type { Source } from "./use-source";
 import { useTextFields } from "./use-text-fields";
 
 const POS: readonly EntryPos[] = ["proper", "common"];
@@ -46,7 +47,7 @@ export const DictionarySection = ({
       fields.refuse("surface", ALREADY_THERE);
     });
     if (added) {
-      fields.clear();
+      fields.clear(typed);
     }
   };
   return (

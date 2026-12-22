@@ -1,7 +1,34 @@
-import { useRef, type JSX, type ReactNode } from "react";
-import type { useLoaded } from "../use-loaded";
+import { useLayoutEffect, useRef, type JSX, type ReactNode } from "react";
+import type { Source } from "./use-source";
 
-export type Source<T> = ReturnType<typeof useLoaded<T>>;
+const LoadFailure = ({
+  onRetry,
+  onFocusLost,
+}: {
+  readonly onRetry: () => void;
+  /** Called when this goes away with the focus in it. */
+  readonly onFocusLost: () => void;
+}): JSX.Element => {
+  const box = useRef<HTMLDivElement>(null);
+  const focusLost = useRef(onFocusLost);
+  useLayoutEffect(() => {
+    const element = box.current;
+    const giveFocusAway = focusLost.current;
+    return () => {
+      if (element?.contains(document.activeElement) === true) {
+        giveFocusAway();
+      }
+    };
+  }, []);
+  return (
+    <div ref={box} className="load-failure">
+      <p role="alert">読み込めませんでした</p>
+      <button type="button" className="secondary" onClick={onRetry}>
+        再読み込み
+      </button>
+    </div>
+  );
+};
 
 /** One card of the site. `children` shows what `source` read. */
 export const Section = <T,>({
@@ -23,8 +50,6 @@ export const Section = <T,>({
   readonly children: (value: T) => ReactNode;
 }): JSX.Element => {
   const section = useRef<HTMLElement>(null);
-  // Also what was read before, while it is being read again.
-  const value = source.last;
   const titleId = `${id}-title`;
   return (
     <section
@@ -32,7 +57,7 @@ export const Section = <T,>({
       id={id}
       className="section"
       aria-labelledby={titleId}
-      // Takes the focus when the button to read again goes away.
+      // Takes the focus when what had it goes away.
       tabIndex={-1}
     >
       <div className="section-header">
@@ -40,24 +65,17 @@ export const Section = <T,>({
         {action}
       </div>
       {before}
-      {source.status === "failed" ? (
-        <div className="load-failure">
-          <p role="alert">読み込めませんでした</p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              section.current?.focus();
-              source.retry();
-            }}
-          >
-            再読み込み
-          </button>
-        </div>
+      {source.failed ? (
+        <LoadFailure
+          onRetry={source.retry}
+          onFocusLost={() => {
+            section.current?.focus();
+          }}
+        />
       ) : null}
-      {value === undefined
-        ? source.status === "loading" && <p className="progress">読み込み中</p>
-        : children(value)}
+      {source.value === undefined
+        ? source.loading && <p className="progress">読み込み中</p>
+        : children(source.value)}
       {after}
     </section>
   );

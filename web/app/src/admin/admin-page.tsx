@@ -1,14 +1,14 @@
-import { useState, type JSX } from "react";
-import { useLoaded } from "../use-loaded";
+import { useEffect, useRef, useState, type JSX } from "react";
 import type { AdminApi } from "./admin-api";
 import { DictionarySection } from "./dictionary-section";
 import { RemovalDialog } from "./removal-dialog";
 import { RunsSection } from "./runs-section";
 import { Section } from "./section";
 import { SectionNav } from "./section-nav";
-import type { Settings } from "./settings";
+import type { Run, Settings } from "./settings";
 import { AccountsForm, PartsOfSpeechForm } from "./settings-forms";
 import { useChanges } from "./use-changes";
+import { useSource } from "./use-source";
 import { WordsSection } from "./words-section";
 
 const SOON = "解析を依頼しました（20 分以内に反映されます）";
@@ -29,23 +29,40 @@ const SECTIONS = {
 
 interface Removal {
   readonly name: string;
+  readonly sectionId: string;
   readonly send: () => Promise<void>;
   /** Reads the list again that held the item. */
   readonly refresh: () => void;
 }
 
 export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
-  const runs = useLoaded(api.fetchRuns);
-  const settings = useLoaded(api.fetchSettings);
-  const words = useLoaded(api.fetchWords);
-  const entries = useLoaded(api.fetchEntries);
-  const { busy, notice, make } = useChanges(runs.retry);
-  const [savedHere, setSavedHere] = useState<Settings>();
+  const runs = useSource(api.fetchRuns);
+  const settings = useSource(api.fetchSettings);
+  const words = useSource(api.fetchWords);
+  const entries = useSource(api.fetchEntries);
+  const [outdatedRuns, setOutdatedRuns] = useState<readonly Run[]>();
+  // The list can be refreshed while a change is being sent.
+  const latestRuns = useRef(runs.value);
+  useEffect(() => {
+    latestRuns.current = runs.value;
+  }, [runs.value]);
+  const { busy, notice, make } = useChanges(() => {
+    setOutdatedRuns(latestRuns.current);
+    runs.retry();
+  });
+  /** What was saved since `read` was read. */
+  const [savedHere, setSavedHere] = useState<{
+    readonly read: Settings;
+    readonly settings: Settings;
+  }>();
   const [removal, setRemoval] = useState<Removal>();
 
-  const save = async (next: Settings): Promise<void> => {
+  const save = async (read: Settings, next: Settings): Promise<void> => {
     if (await make({ ...SAVED, send: () => api.saveSettings(next) })) {
-      setSavedHere(next);
+      setSavedHere({ read, settings: next });
+    } else {
+      // Only the answer may be lost. The next save must not turn back what was saved then.
+      settings.retry();
     }
   };
   const remove = async ({ send, refresh }: Removal): Promise<void> => {
@@ -55,12 +72,12 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
   };
   /** The API takes the settings as a whole, so what a form is not about goes as it is saved. */
   const formProps = (read: Settings) => {
-    const saved = savedHere ?? read;
+    const saved = savedHere?.read === read ? savedHere.settings : read;
     return {
       saved,
       busy,
       onSave: (part: Partial<Settings>) => {
-        void save({ ...saved, ...part });
+        void save(read, { ...saved, ...part });
       },
     };
   };
@@ -82,6 +99,7 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
           <RunsSection
             id={SECTIONS.runs.id}
             runs={runs}
+            outdated={outdatedRuns}
             busy={busy}
             onUpdate={() => {
               void make({ ...REQUESTED, send: api.requestAnalysis });
@@ -106,6 +124,7 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
             onRemove={(word) => {
               setRemoval({
                 name: word,
+                sectionId: SECTIONS.words.id,
                 send: () => api.removeWord(word),
                 refresh: words.retry,
               });
@@ -124,6 +143,7 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
             onRemove={(surface) => {
               setRemoval({
                 name: surface,
+                sectionId: SECTIONS.dictionary.id,
                 send: () => api.removeEntry(surface),
                 refresh: entries.retry,
               });
@@ -137,6 +157,8 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
           onAnswer={(confirmed) => {
             setRemoval(undefined);
             if (confirmed) {
+              // The button behind the dialog goes away with its item.
+              document.getElementById(removal.sectionId)?.focus();
               void remove(removal);
             }
           }}

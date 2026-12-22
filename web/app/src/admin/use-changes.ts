@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminApiError, type FailureKind } from "./admin-api";
 
 export interface Notice {
@@ -28,7 +28,10 @@ const REASONS: Readonly<Record<FailureKind, string>> = {
   unreachable: "通信できませんでした",
 };
 
-/** Makes one change at a time, and keeps what to tell about the last one. */
+/**
+ * Makes one change at a time, and keeps what to tell about the last one. The buttons are
+ * disabled meanwhile, which takes the focus from the one that was pressed, so it is given back.
+ */
 export const useChanges = (
   onDone: () => void,
 ): {
@@ -38,7 +41,19 @@ export const useChanges = (
 } => {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>();
+  const pressed = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!busy && document.activeElement === document.body) {
+      const button = pressed.current;
+      if (button instanceof HTMLElement) {
+        // The second takes it when the first is still disabled.
+        button.closest("section")?.focus();
+        button.focus();
+      }
+    }
+  }, [busy]);
   const make: MakeChange = async ({ send, done, failed, onConflict }) => {
+    pressed.current = document.activeElement;
     setBusy(true);
     setNotice(undefined);
     try {

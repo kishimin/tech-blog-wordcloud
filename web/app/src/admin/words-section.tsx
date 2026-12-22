@@ -1,7 +1,8 @@
 import type { JSX } from "react";
 import { ALREADY_THERE, checkListedTerm } from "./input-reasons";
-import { Section, type Source } from "./section";
+import { Section } from "./section";
 import { TextField } from "./text-field";
+import type { Source } from "./use-source";
 import { useTextFields } from "./use-text-fields";
 
 export const WordsSection = ({
@@ -28,7 +29,7 @@ export const WordsSection = ({
       fields.refuse("word", ALREADY_THERE);
     });
     if (added) {
-      fields.clear();
+      fields.clear(typed);
     }
   };
   return (

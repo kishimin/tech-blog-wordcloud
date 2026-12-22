@@ -21,8 +21,8 @@ export const useTextFields = <Name extends string>(
   readonly submit: () => Texts<Name> | undefined;
   /** Marks one input as wrong for a reason that only the server knows. */
   readonly refuse: (name: Name, reason: string) => void;
-  /** Empties the inputs that `submit` took. */
-  readonly clear: () => void;
+  /** Empties the inputs, unless something was typed since `submit` gave `submitted`. */
+  readonly clear: (submitted: Texts<Name>) => void;
 } => {
   const [texts, setTexts] = useState(initial);
   const [reasons, setReasons] = useState<Partial<Record<Name, string>>>({});
@@ -66,8 +66,8 @@ export const useTextFields = <Name extends string>(
       setReasons((previous) => ({ ...previous, [name]: reason }));
       inputs.current[name]?.focus();
     },
-    clear: () => {
-      setTexts(initial);
+    clear: (submitted) => {
+      setTexts((previous) => (previous === submitted ? initial : previous));
     },
   };
 };

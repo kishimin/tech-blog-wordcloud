@@ -1,4 +1,10 @@
 /* The admin site of docs/ui-design.md 3, on top of the tokens and controls of styles.css. */
+
+/* Keeps what gets the focus from going below the notices, which take two lines on a phone. */
+html {
+  scroll-padding-top: 96px;
+}
+
 .admin .body {
   display: flex;
   align-items: flex-start;
@@ -71,7 +77,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  scroll-margin-top: 64px;
 }
 
 .section-header {
@@ -208,6 +213,8 @@
 
 .admin table {
   width: 100%;
+  /* Below this, the columns would break after every letter. */
+  min-width: 520px;
   margin: 0;
 }
 

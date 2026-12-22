@@ -1,8 +1,9 @@
 import { useEffect, type JSX } from "react";
 import { formatJapanShortTime } from "../japan-time";
 import { REASON_LABELS, STATUS_LABELS } from "./labels";
-import { Section, type Source } from "./section";
+import { Section } from "./section";
 import type { Run } from "./settings";
+import type { Source } from "./use-source";
 
 const REFRESH_MS = 30_000;
 
@@ -12,15 +13,18 @@ const hasEnded = ({ status }: Run): boolean =>
 export const RunsSection = ({
   id,
   runs,
+  outdated,
   busy,
   onUpdate,
 }: {
   readonly id: string;
   readonly runs: Source<readonly Run[]>;
+  /** The list as it was before the last change, which lacks the request of that change. */
+  readonly outdated: readonly Run[] | undefined;
   readonly busy: boolean;
   readonly onUpdate: () => void;
 }): JSX.Element => {
-  const { last, retry } = runs;
+  const { value, retry } = runs;
   useEffect(() => {
     const timer = setInterval(retry, REFRESH_MS);
     return () => {
@@ -36,7 +40,7 @@ export const RunsSection = ({
         <button
           type="button"
           className="primary"
-          disabled={busy || !last?.every(hasEnded)}
+          disabled={busy || value === outdated || !value?.every(hasEnded)}
           onClick={onUpdate}
         >
           今すぐ更新

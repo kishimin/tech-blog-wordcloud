@@ -14,7 +14,8 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     rolldownOptions: {
-      // Below /admin, so that one rule of Access and of the Worker covers the whole page.
+      // The page lies below /admin, which Access and the Worker guard. Its scripts and styles
+      // are public like those of the viewing page, so they must never hold anything secret.
       input: [page("index.html"), page("admin/index.html")],
     },
   },
