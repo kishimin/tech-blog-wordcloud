@@ -38,6 +38,27 @@ describe("saving the image", () => {
     );
   });
 
+  test.each([
+    ["is being read", () => new Promise<never>(() => undefined)],
+    ["could not be read", () => Promise.reject(new Error("500"))],
+  ])(
+    "cannot save the drawn picture while the next unit %s",
+    async (_how, answer) => {
+      const api = fakeApi();
+      const { renderer, savePng } = await renderPage({ api });
+      renderer.finish();
+      api.fetchUnit.mockImplementationOnce(answer);
+
+      await click(screen.getByRole("tab", { name: "媒体" }));
+
+      // It would be saved under the name of the unit just chosen.
+      expect(download().disabled).toBe(true);
+      expect(screen.queryByRole("img")).toBeNull();
+      await click(download());
+      expect(savePng).not.toHaveBeenCalled();
+    },
+  );
+
   test("cannot be done while the unit is being read", async () => {
     const api = fakeApi();
     api.fetchUnit.mockReturnValue(new Promise(() => undefined));
