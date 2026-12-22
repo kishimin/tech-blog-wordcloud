@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type JSX } from "react";
+import { ArticleCombobox } from "./article-combobox";
 import type { RenderCloud } from "./cloud-renderer";
 import { formatJapanTime } from "./japan-time";
 import { pngName } from "./png-name";
@@ -100,6 +101,13 @@ export const ViewingPage = ({
             {selected?.type === "source" || selected?.type === "year" ? (
               <UnitSelect
                 name={selected.type === "source" ? "媒体" : "年"}
+                units={unitsOfType}
+                selected={selected}
+                onSelect={setRequested}
+              />
+            ) : null}
+            {selected?.type === "article" ? (
+              <ArticleCombobox
                 units={unitsOfType}
                 selected={selected}
                 onSelect={setRequested}
