@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, type JSX } from "react";
+import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArticleCombobox } from "./article-combobox";
 import type { RenderCloud } from "./cloud-renderer";
 import { formatJapanTime } from "./japan-time";
+import { pageSearch, readPageUrl } from "./page-url";
 import { pngName } from "./png-name";
 import type { PublicApi } from "./public-api";
 import type { SavePng } from "./save-png";
@@ -11,7 +12,7 @@ import { PANEL_ID, tabId, UnitTabs } from "./unit-tabs";
 import { ALL_UNIT, UNIT_TYPES, type ListedUnit, type UnitRef, type Word } from "./units";
 import { useLoaded } from "./use-loaded";
 import { WordCloud } from "./word-cloud";
-import { DEFAULT_WORD_COUNT, parseWordCount } from "./word-count";
+import { parseWordCount } from "./word-count";
 import { WordCountField } from "./word-count-field";
 import { WordTable } from "./word-table";
 
@@ -32,7 +33,8 @@ export const ViewingPage = ({
 }): JSX.Element => {
   const listing = useLoaded(api.fetchUnits);
   const units = listing.status === "ready" ? listing.value.units : [];
-  const [requested, setRequested] = useState<UnitRef>(ALL_UNIT);
+  const [shared] = useState(() => readPageUrl(window.location.search));
+  const [requested, setRequested] = useState<UnitRef>(shared.unit);
   // All articles when the requested unit is not listed. The first unit covers the days on
   // which the API has no unit of all articles (docs/design.md 3.3).
   const selected =
@@ -48,14 +50,24 @@ export const ViewingPage = ({
   const unit = useLoaded(loadUnit);
   const detail = unit.status === "ready" ? unit.value : undefined;
   const [count, setCount] = useState({
-    typed: String(DEFAULT_WORD_COUNT),
+    typed: String(shared.wordCount),
     // The last valid one, which the picture and the saved name keep.
-    drawn: DEFAULT_WORD_COUNT,
+    drawn: shared.wordCount,
   });
   const words = useMemo(
     () => detail?.words.slice(0, count.drawn),
     [detail, count.drawn],
   );
+  useEffect(() => {
+    if (selected !== undefined) {
+      // Replaced, so that the back button leaves the page instead of undoing each change.
+      window.history.replaceState(
+        window.history.state,
+        "",
+        pageSearch({ unit: selected, wordCount: count.drawn }),
+      );
+    }
+  }, [selected, count.drawn]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawnWords, setDrawnWords] = useState<readonly Word[]>();
   // Compared while rendering: an effect would leave a moment in which the old or half
