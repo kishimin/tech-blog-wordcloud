@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
 import { screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { ALL, fakeApi, renderPage, wordsOf } from "./support/page";
+import {
+  ALL,
+  button,
+  detailOf,
+  fakeApi,
+  renderPage,
+  wordsOf,
+} from "./support/page";
 
 const canvas = () => screen.getByRole<HTMLCanvasElement>("img");
 
@@ -56,5 +63,21 @@ describe("opening the viewing page", () => {
 
     expect(screen.getByRole("status").textContent).toBe("読み込み中");
     expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  test("shows and offers to save the picture of a unit without a word", async () => {
+    const api = fakeApi();
+    api.fetchUnit.mockResolvedValue(detailOf(ALL, 0));
+    const { renderer } = await renderPage({ api });
+
+    renderer.finish();
+
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(ALL.label);
+    expect(button("PNG をダウンロード").disabled).toBe(false);
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("group", { name: "統計" }).textContent).toContain(
+      "記事数1,234",
+    );
   });
 });
