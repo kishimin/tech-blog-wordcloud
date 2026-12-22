@@ -8,7 +8,8 @@ import { Statistics } from "./statistics";
 import { ALL_UNIT, type Word } from "./units";
 import { useLoaded } from "./use-loaded";
 import { WordCloud } from "./word-cloud";
-import { DEFAULT_WORD_COUNT } from "./word-count";
+import { DEFAULT_WORD_COUNT, parseWordCount } from "./word-count";
+import { WordCountField } from "./word-count-field";
 
 export const ViewingPage = ({
   api,
@@ -26,9 +27,14 @@ export const ViewingPage = ({
   );
   const unit = useLoaded(loadUnit);
   const detail = unit.status === "ready" ? unit.value : undefined;
+  const [count, setCount] = useState({
+    typed: String(DEFAULT_WORD_COUNT),
+    // The last valid one, which the picture and the saved name keep.
+    drawn: DEFAULT_WORD_COUNT,
+  });
   const words = useMemo(
-    () => detail?.words.slice(0, DEFAULT_WORD_COUNT),
-    [detail],
+    () => detail?.words.slice(0, count.drawn),
+    [detail, count.drawn],
   );
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawnWords, setDrawnWords] = useState<readonly Word[]>();
@@ -54,13 +60,23 @@ export const ViewingPage = ({
       </header>
       <main>
         <div className="controls">
+          <WordCountField
+            value={count.typed}
+            invalid={parseWordCount(count.typed) === undefined}
+            onChange={(typed) => {
+              setCount((previous) => ({
+                typed,
+                drawn: parseWordCount(typed) ?? previous.drawn,
+              }));
+            }}
+          />
           <button
             type="button"
             className="download"
             disabled={!drawn}
             onClick={() => {
               if (canvas.current !== null) {
-                savePng(canvas.current, pngName(ALL_UNIT, DEFAULT_WORD_COUNT));
+                savePng(canvas.current, pngName(ALL_UNIT, count.drawn));
               }
             }}
           >
