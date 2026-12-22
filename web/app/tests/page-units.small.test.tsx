@@ -91,6 +91,23 @@ describe("the tabs of the types of unit", () => {
     ).toStrictEqual([-1, -1, 0, -1]);
   });
 
+  // Alt and Meta with an arrow go back and forward in the browser's history.
+  test.each(["altKey", "ctrlKey", "metaKey", "shiftKey"])(
+    "leave an arrow with %s to the browser",
+    async (modifier) => {
+      await renderPage();
+
+      const passed = fireEvent.keyDown(tab("全記事"), {
+        key: "ArrowLeft",
+        [modifier]: true,
+      });
+      await settle();
+
+      expect(passed).toBe(true);
+      expect(selectedTabs()).toStrictEqual(["全記事"]);
+    },
+  );
+
   test("ignore other keys", async () => {
     await renderPage();
 
