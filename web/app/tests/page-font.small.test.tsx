@@ -1,14 +1,7 @@
 // @vitest-environment happy-dom
 import { screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import {
-  ALL,
-  button,
-  click,
-  renderPage,
-  type,
-  wordsOf,
-} from "./support/page";
+import { ALL, button, click, renderPage, type, wordsOf } from "./support/page";
 
 const download = () => button("PNG をダウンロード");
 
