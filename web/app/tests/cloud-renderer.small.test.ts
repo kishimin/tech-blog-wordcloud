@@ -91,6 +91,23 @@ describe("createRenderCloud", () => {
     expect(sizes.every((size) => Number.isInteger(size))).toBe(true);
   });
 
+  test("keeps whole sizes while a word is shrunk to fit", async () => {
+    const { render, drawn, canvas } = drawing();
+
+    render(canvas, words, () => undefined, ignore);
+    await settled();
+
+    // The library asks this for the size to draw, each time after it has shrunk the word.
+    const sizeOf = drawn[0]?.options.weightFactor;
+    const [first = 0, second = 0] = [90, 67.5].map((size) => sizeOf?.(size));
+    expect(first).toBe(90);
+    expect(Number.isInteger(second)).toBe(true);
+    expect(Math.abs(second - 67.5)).toBeLessThan(1);
+    // A size of 0 would leave the word out without a sign.
+    expect(sizeOf?.(1)).toBe(1);
+    expect(sizeOf?.(0.4)).toBeGreaterThan(0);
+  });
+
   test("colors each word by its rank", async () => {
     const { render, drawn, canvas } = drawing();
 

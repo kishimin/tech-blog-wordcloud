@@ -3,7 +3,7 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH } from "../src/canvas-size";
 import { fontSizes } from "../src/font-sizes";
 import type { Word } from "../src/units";
 
-/** `count` words of `length` full-width letters each, which are as wide as they are high. */
+/** `count` words of `length` letters each. */
 const words = (
   frequency: number,
   count: number,
@@ -14,11 +14,12 @@ const words = (
 const largest = (list: readonly Word[]) => Math.max(...fontSizes(list));
 const smallest = (list: readonly Word[]) => Math.min(...fontSizes(list));
 
-/** The share of the image that the words take, each with the margin of docs/design.md 5. */
+/** The share of the image that the words take, as docs/design.md 5 estimates it. */
 const share = (list: readonly Word[], sizes: readonly number[]) =>
   sizes.reduce((sum, size, rank) => {
-    const letters = list[rank]?.[0].length ?? 0;
-    return sum + (size * letters + 8) * (size + 8);
+    const word = list[rank]?.[0] ?? "";
+    const width = word.length * (word.startsWith("a") ? 0.6 : 1);
+    return sum + (size * width + 8) * (size + 8);
   }, 0) /
   (CANVAS_WIDTH * CANVAS_HEIGHT);
 
@@ -29,6 +30,13 @@ const CROWDED: { name: string; list: Word[] }[] = [
   },
   { name: "two frequencies", list: [...words(2, 100), ...words(1, 200)] },
   { name: "one frequency", list: words(4, 300) },
+  {
+    name: "narrow letters",
+    list: [
+      ...words(2, 100, { length: 9, letter: "a" }),
+      ...words(1, 200, { length: 9, letter: "a" }),
+    ],
+  },
   {
     name: "long words",
     list: [...words(2, 100, { length: 12 }), ...words(1, 200, { length: 12 })],
@@ -84,12 +92,10 @@ describe("fontSizes", () => {
 
       expect(share(list, sizes)).toBeLessThanOrEqual(0.7);
       // Two pixels more, because lowering the largest size by one may round to no change.
-      expect(
-        share(
-          list,
-          sizes.map((size) => size + 2),
-        ),
-      ).toBeGreaterThan(0.7);
+      // The least frequent words keep theirs, or their number alone would pass the limit.
+      const least = new Set(sizes).size === 1 ? 0 : Math.min(...sizes);
+      const larger = sizes.map((size) => (size === least ? size : size + 2));
+      expect(share(list, larger)).toBeGreaterThan(0.7);
     },
   );
 
