@@ -1,18 +1,18 @@
 import { useEffect, type JSX, type RefObject } from "react";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./canvas-size";
-import { cloudDescription } from "./cloud-description";
 import type { RenderCloud } from "./cloud-renderer";
 import type { Word } from "./units";
 
 export const WordCloud = ({
   ref,
-  label,
+  description,
   words,
   renderCloud,
   onDrawn,
 }: {
   readonly ref: RefObject<HTMLCanvasElement | null>;
-  readonly label: string;
+  /** The text alternative of the picture. */
+  readonly description: string;
   readonly words: readonly Word[];
   readonly renderCloud: RenderCloud;
   /** Called with the words whose drawing has ended. */
@@ -31,7 +31,7 @@ export const WordCloud = ({
       ref={ref}
       className="word-cloud"
       role="img"
-      aria-label={cloudDescription(label, words)}
+      aria-label={description}
       width={CANVAS_WIDTH}
       height={CANVAS_HEIGHT}
     />

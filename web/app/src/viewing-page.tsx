@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArticleCombobox } from "./article-combobox";
+import { cloudDescription } from "./cloud-description";
 import type { RenderCloud } from "./cloud-renderer";
 import { formatJapanTime } from "./japan-time";
 import { pageSearch, readPageUrl } from "./page-url";
@@ -176,7 +177,8 @@ export const ViewingPage = ({
               <div className="card">
                 <WordCloud
                   ref={canvas}
-                  label={detail.label}
+                  // Of the unit, however few of its words are drawn.
+                  description={cloudDescription(detail.label, detail.words)}
                   words={words}
                   renderCloud={renderCloud}
                   onDrawn={setDrawnWords}
