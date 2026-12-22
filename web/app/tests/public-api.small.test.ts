@@ -86,6 +86,13 @@ describe("fetchUnits", () => {
     await expect(api.fetchUnits(signal, false)).rejects.toThrow("unexpected");
   });
 
+  // A wrong setting of the hosting would answer the path of the API with the page.
+  test("fails on a 200 that is not JSON", async () => {
+    const { api } = answering(() => new Response("<!doctype html>"));
+
+    await expect(api.fetchUnits(signal, false)).rejects.toThrow(SyntaxError);
+  });
+
   test("fails on a status other than 200, even with a list in the body", async () => {
     const { api } = answering(() => Response.json(listing, { status: 500 }));
 
