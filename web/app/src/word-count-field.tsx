@@ -4,10 +4,12 @@ import { MAX_WORD_COUNT, MIN_WORD_COUNT } from "./word-count";
 export const WordCountField = ({
   value,
   invalid,
+  disabled,
   onChange,
 }: {
   readonly value: string;
   readonly invalid: boolean;
+  readonly disabled: boolean;
   readonly onChange: (value: string) => void;
 }): JSX.Element => {
   const id = useId();
@@ -22,6 +24,7 @@ export const WordCountField = ({
         inputMode="numeric"
         autoComplete="off"
         value={value}
+        disabled={disabled}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? reason : undefined}
         onChange={(event) => {

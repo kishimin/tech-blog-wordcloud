@@ -75,8 +75,17 @@ export const ViewingPage = ({
   const drawn = words !== undefined && drawnWords === words;
   const analyzedAt =
     listing.status === "ready" ? listing.value.analyzedAt : null;
+  const unanalyzed = listing.status === "ready" && units.length === 0;
+  let failed: (() => void) | undefined;
+  if (listing.status === "failed") {
+    failed = listing.retry;
+  } else if (unit.status === "failed") {
+    failed = unit.retry;
+  }
   let progress = "";
-  if (detail === undefined) {
+  if (failed !== undefined || unanalyzed) {
+    progress = "";
+  } else if (detail === undefined) {
     progress = "読み込み中";
   } else if (!drawn) {
     progress = "描画中";
@@ -127,6 +136,7 @@ export const ViewingPage = ({
               />
             ) : null}
             <WordCountField
+              disabled={selected === undefined}
               value={count.typed}
               invalid={parseWordCount(count.typed) === undefined}
               onChange={(typed) => {
@@ -150,6 +160,15 @@ export const ViewingPage = ({
             </button>
           </div>
           <p role="status">{progress}</p>
+          {unanalyzed ? <p className="notice">まだ解析されていません</p> : null}
+          {failed === undefined ? null : (
+            <div className="notice">
+              <p role="alert">読み込めませんでした</p>
+              <button type="button" className="reload" onClick={failed}>
+                再読み込み
+              </button>
+            </div>
+          )}
           {detail === undefined || words === undefined ? null : (
             <>
               <div className="card">
