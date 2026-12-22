@@ -10,6 +10,8 @@ export default defineConfig(
     ignores: [
       "**/node_modules/**",
       "**/coverage/**",
+      // Written by `vite build` and never committed, so there is no source to check. It is
+      // left out of biome.json, which cannot hold comments, for the same reason.
       "**/dist/**",
       "**/reports/**",
       "**/.stryker-tmp/**",
