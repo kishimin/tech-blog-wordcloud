@@ -42,6 +42,7 @@ describe("the entry of the app", () => {
       expect(wordCloud).toHaveBeenCalled();
     });
     expect(wordCloud.mock.calls[0]?.[0]).toBe(screen.getByRole("img"));
+    expect(root.contains(screen.getByRole("img"))).toBe(true);
     expect(load).toHaveBeenCalledWith('700 120px "Noto Sans JP"', "設計mＷ");
     expect(fetch).toHaveBeenCalledWith("/api/public/units", expect.anything());
   });

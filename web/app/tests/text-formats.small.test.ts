@@ -20,6 +20,10 @@ describe("titleMatches", () => {
     expect(titleMatches(title, query)).toBe(true);
   });
 
+  test("folds the case only, without spelling letters out", () => {
+    expect(titleMatches("Straße", "SS")).toBe(false);
+  });
+
   test("leaves out a title without the text", () => {
     expect(titleMatches("データ移行の手順書", "存在しない")).toBe(false);
   });

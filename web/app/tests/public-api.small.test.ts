@@ -97,6 +97,7 @@ describe("fetchUnit", () => {
   });
 
   test.each([
+    "a unit",
     { ...unit, label: 1 },
     { ...unit, stats: null },
     { ...unit, stats: { ...unit.stats, articleCount: "1" } },
@@ -108,6 +109,10 @@ describe("fetchUnit", () => {
     { ...unit, words: [[3, 3]] },
     { ...unit, words: [["語", "3"]] },
     { ...unit, words: [["語", 3, 1]] },
+    {
+      ...unit,
+      words: [["語", 3], ["語"]],
+    },
     [],
   ])("fails on a unit of another shape: %j", async (body) => {
     const { api } = answering(json(body));
