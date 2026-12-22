@@ -75,11 +75,12 @@ describe("the list of articles", () => {
 
   test("selects the title, so that typing replaces it", async () => {
     await openArticles();
-    const select = vi.spyOn(input(), "select");
 
     await click(input());
 
-    expect(select).toHaveBeenCalledTimes(1);
+    expect(input().selectionStart).toBe(0);
+    expect(input().selectionEnd).toBe(input().value.length);
+    expect(input().value).not.toBe("");
   });
 
   test("says that nothing matches only while that is so", async () => {
