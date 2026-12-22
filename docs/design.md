@@ -325,7 +325,9 @@ async def analyze(
 | 対象 | 対策 |
 | --- | --- |
 | 管理サイト | Cloudflare Access のアプリケーションで `/admin*` と `/api/admin/*` を保護し、許可はオーナーのメールアドレス 1 つ |
-| 管理用 API | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵と AUD で検証する。失敗は 403 |
+| 管理サイトの配信 | Worker の `/admin` と `/admin/*` は、管理用 API と同じ JWT の検証を通ったときだけ Static Assets（`ASSETS`）を返す。失敗は 403。Static Assets より先に Worker を動かす設定（`run_worker_first` に `/admin`・`/admin/*`・`/api/*`）は #9 で書く |
+| 管理用 API | Worker が `Cf-Access-Jwt-Assertion` を、チームのドメインの公開鍵（`<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`）で検証する。RS256 の署名、`iss = ACCESS_TEAM_DOMAIN`、`aud` に `ACCESS_AUD` を含むこと、期限をすべて確かめる。失敗は 403。`ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無い・空なら、すべて 403 にする |
+| 管理用 API への他サイトからの要求 | Access の cookie はブラウザが自動で送るので、`GET` 以外で `Origin` が Worker 自身と違う要求は、JWT が正しくても 403 にする |
 | 内部 API | `Authorization: Bearer <GitHub Actions の OIDC トークン>` を検証する。署名（`https://token.actions.githubusercontent.com/.well-known/jwks`）、`iss`、`aud = tech-blog-wordcloud`、期限、`repository = kishimin/tech-blog-wordcloud`、`workflow_ref = kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main` をすべて確かめる。失敗は 401 |
 | プレビュー URL | `wrangler.jsonc` で `preview_urls: false`、`workers_dev: true` を明示する |
 | 設定値 | 本番に渡してはならない値を `wrangler.jsonc` の既定環境に置かない。開発用は `.dev.vars`（ADR-0075） |
@@ -401,8 +403,14 @@ Worker のテストは、Node の Vitest から Miniflare の D1 に `web/migrat
 
 Worker のアプリは `web/worker/src/app.ts` の `createApp({ now, jwks })` で作り、現在時刻と OIDC の公開鍵を引数で受け取る。
 本番の入口は実際の時刻と GitHub の JWKS を渡し、テストは固定の時刻と、その場で作った鍵を渡す。
+管理用 API の公開鍵は、省略できる引数 `accessJwks: (teamDomain: string) => JWTVerifyGetKey` で受け取る。渡さなければ管理用の経路はすべて 403 になる。
+本番の入口は、チームのドメインの公開鍵を取りに行く関数を渡す。`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` は識別子なので `env` から読む（8 章）。
 差し替えを環境変数や `wrangler.jsonc` の値では受け付けない。本番で検証を緩める入口になるためである。
-管理用 API（#8）ができるまで、テストは依頼を 3.1 の `analysis_runs` へ SQL で直接入れ、状態も同じ表から読む。
+内部 API のテストは、依頼を 3.1 の `analysis_runs` へ SQL で直接入れ、状態も同じ表から読む。
+
+管理サイトの受け入れ条件は 2 つの層で確かめる。依頼が入ること、`analysis-config` に出ること、403、変更と依頼が両方入るかどちらも入らないことは
+Worker のテストで、操作に対して送る要求と表示は、管理用 API の応答をテストが返す画面のテストで確かめる。
+保存の途中の失敗は、テスト用の D1 に `RAISE(ABORT)` のトリガーを足して起こす。Worker に失敗を起こす入口は作らない。
 
 Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブの Vitest で動かす（ADR-0069 に従い、ファイル名を列挙する）。
 画面の Acceptance Test も `acceptance/` に置き、`web/playwright.config.ts` の `testMatch` にファイル名を列挙して動かす。
@@ -428,8 +436,8 @@ Cloudflare 側は次のとおり作成済みである（2026-12-17）。
 | `ACCESS_TEAM_DOMAIN` | `https://misty-hall-1743.cloudflareaccess.com` |
 | `ACCESS_AUD` | `6f188fb46308d295ab538e32ad868b27e5eb03e376a9a7b1d2391239c29bc499` |
 
-Access の宛先がパスの配下（`/admin/...`、`/api/admin/...`）まで含むかは、まだ確かめていない。管理サイトの Issue（#8）で
-デプロイ後に確かめ、含まなければ宛先に配下のパターンを足す。いずれにしても Worker 自身の JWT 検証（6 章）が、
+Access の宛先がパスの配下（`/admin/...`、`/api/admin/...`）まで含むかは、まだ確かめていない。管理サイトの Issue（#8）の時点では
+Worker が公開されていないので、公開した後（#10 の手順 5 の後）に確かめ、含まなければ宛先に配下のパターンを足す。いずれにしても Worker 自身の JWT 検証（6 章）が、
 Access の設定に漏れがあった場合の二重の守りになる。
 
 - Workers Builds の連携と Access のアプリケーションの作成は、Cloudflare のダッシュボードで行う（#10）。
@@ -446,7 +454,7 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | 両方のアカウントが未設定、または取得がすべて失敗したときの扱い（3.3・4.1） | 要件に無いため、どちらも前回の結果を残す側に倒した（両方未設定は成功、すべて失敗は失敗として終える）。変えるときはオーナーの指示で要件ごと直す |
 | 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。1 秒を超えたら、NFR-5 を満たしていないと PR に書き、Issue を立てる。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
 | `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#10 の手順 5 の後に本番で測り、超えるなら登録を分ける |
-| Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
+| Access の宛先がパスの配下まで含むか | #10 の手順 5 の後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
 | GitHub の `schedule` の遅れ | #10 の手順 5 の後に実測し、20 分の目標に収まらなければ Issue を立てる |
 
