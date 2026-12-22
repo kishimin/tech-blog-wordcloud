@@ -64,11 +64,11 @@ describe("the list of the runs", () => {
   test("names its columns, and hides the marks from a screen reader", async () => {
     await renderAdmin();
 
-    const { getAllByRole, getByText } = section("解析の状態");
+    const shown = section("解析の状態");
     expect(
-      getAllByRole("columnheader").map((cell) => cell.textContent),
+      shown.getAllByRole("columnheader").map((cell) => cell.textContent),
     ).toEqual(["日時", "きっかけ", "状態", "実行"]);
-    expect(getByText("✓").getAttribute("aria-hidden")).toBe("true");
+    expect(shown.getByText("✓").getAttribute("aria-hidden")).toBe("true");
   });
 
   test("links a run to GitHub", async () => {
@@ -82,9 +82,9 @@ describe("the list of the runs", () => {
   test("tells when there is no run", async () => {
     await renderAdmin(withRuns());
 
-    const { getByText, queryByRole } = section("解析の状態");
-    expect(getByText("まだ解析の依頼がありません")).toBeTruthy();
-    expect(queryByRole("table")).toBeNull();
+    const shown = section("解析の状態");
+    expect(shown.getByText("まだ解析の依頼がありません")).toBeTruthy();
+    expect(shown.queryByRole("table")).toBeNull();
   });
 
   test("is read again every 30 seconds, and stays while it is read", async () => {
@@ -130,12 +130,12 @@ describe("a section that is not read yet", () => {
     const api = fakeAdminApi();
     api.fetchRuns.mockRejectedValueOnce(new Error("500"));
     await renderAdmin(api);
-    const { getByRole, queryByText } = section("解析の状態");
-    expect(getByRole("alert").textContent).toBe("読み込めませんでした");
-    expect(queryByText("読み込み中")).toBeNull();
+    const shown = section("解析の状態");
+    expect(shown.getByRole("alert").textContent).toBe("読み込めませんでした");
+    expect(shown.queryByText("読み込み中")).toBeNull();
     expect(button("今すぐ更新").disabled).toBe(true);
 
-    await click(getByRole("button", { name: "再読み込み" }));
+    await click(shown.getByRole("button", { name: "再読み込み" }));
 
     expect(rows()).toHaveLength(1);
     expect(alerts()).toEqual([]);

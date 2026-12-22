@@ -183,8 +183,8 @@ describe("no excluded word", () => {
     api.fetchWords.mockResolvedValue([]);
     await renderAdmin(api);
 
-    const { getByText, queryByRole } = section("除外語");
-    expect(getByText("まだ登録がありません")).toBeTruthy();
-    expect(queryByRole("list")).toBeNull();
+    const shown = section("除外語");
+    expect(shown.getByText("まだ登録がありません")).toBeTruthy();
+    expect(shown.queryByRole("list")).toBeNull();
   });
 });

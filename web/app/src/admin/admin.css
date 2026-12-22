@@ -1,0 +1,304 @@
+/* The admin site of docs/ui-design.md 3, on top of the tokens and controls of styles.css. */
+.admin .body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-24);
+  padding: var(--space-24) var(--space-32) var(--space-32);
+}
+
+.admin nav {
+  position: sticky;
+  top: var(--space-24);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 200px;
+}
+
+.admin nav a {
+  padding: var(--space-8) 14px;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.admin nav a[aria-current] {
+  border-left-color: var(--accent-sakura);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.admin main {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.admin h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+/* Follows the page, because what it tells about can be far below its place. */
+.notices {
+  position: sticky;
+  z-index: 1;
+  top: var(--space-8);
+}
+
+.notices p:not(:empty) {
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--accent-sakura);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--accent-sakura);
+}
+
+.notices [role="alert"] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20) var(--space-20);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  scroll-margin-top: 64px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.load-failure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.load-failure [role="alert"] {
+  color: var(--danger);
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.primary,
+.secondary,
+.danger {
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.primary {
+  background: var(--gradient-accent) border-box;
+  color: var(--text-on-accent);
+}
+
+.secondary {
+  border-color: var(--accent-sakura);
+  background: none;
+  color: var(--accent-sakura);
+}
+
+.danger {
+  background: var(--danger);
+  color: var(--text-on-accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-12) var(--space-16);
+}
+
+.row .field {
+  width: 240px;
+}
+
+.row .entry-pos {
+  width: 140px;
+}
+
+/* Below the line of the labels, next to the inputs. */
+.row > button {
+  margin-top: 26px;
+}
+
+.admin .reason {
+  position: static;
+  white-space: normal;
+}
+
+.admin fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.choice input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-sakura);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) 6px var(--space-4) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  overflow-wrap: anywhere;
+}
+
+.chips button {
+  min-width: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+}
+
+/* Scrolls by itself, so that a wide table does not move the page. */
+.table-frame {
+  overflow-x: auto;
+}
+
+.admin table {
+  width: 100%;
+  margin: 0;
+}
+
+.admin th,
+.admin td {
+  padding: var(--space-4) var(--space-12) var(--space-4) 0;
+  border: 0;
+  text-align: left;
+}
+
+.admin thead th {
+  background: none;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.admin td {
+  overflow-wrap: anywhere;
+}
+
+.admin a {
+  color: var(--accent-sakura);
+}
+
+.status-queued {
+  color: var(--text-muted);
+}
+
+.status-in_progress {
+  color: var(--accent-magenta);
+}
+
+.status-success {
+  color: var(--accent-cyan);
+}
+
+.status-failure {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.admin dialog {
+  max-width: 420px;
+  padding: var(--space-24);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.admin dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-12);
+  margin-top: var(--space-20);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width < 768px) {
+  .admin .body {
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline: var(--space-16);
+  }
+
+  .admin nav {
+    position: static;
+    flex-flow: row wrap;
+    width: auto;
+  }
+
+  .row .field,
+  .row .entry-pos {
+    width: 100%;
+  }
+
+  .row > button {
+    margin-top: 0;
+  }
+}
