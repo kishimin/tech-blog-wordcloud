@@ -29,7 +29,10 @@ const options = (words: readonly Word[]): WordCloudOptions => {
   const sizes = fontSizes(words.map(([, frequency]) => frequency));
   return {
     // A new list each time, because shrinking to fit rewrites it.
-    list: words.map(([word], rank) => [word, Number(sizes[rank]), rank]),
+    // Whole pixels: Chromium caches a font by its size to a hundredth of a px, so a
+    // fraction would be drawn at whichever close size was used first, and the same words
+    // would not always give the same image.
+    list: words.map(([word], rank) => [word, Math.round(Number(sizes[rank])), rank]),
     color: (_word, _weight, _size, _distance, _theta, [rank]) =>
       wordColor(rank, words.length),
     backgroundColor: BACKGROUND,
