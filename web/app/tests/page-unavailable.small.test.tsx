@@ -10,6 +10,7 @@ import {
   wordsOf,
   QIITA,
   ALL,
+  Y2026,
 } from "./support/page";
 
 const NO_RESULTS = { analyzedAt: null, units: [] };
@@ -115,6 +116,18 @@ describe("when the public API cannot be read", () => {
     expect(api.fetchUnit).toHaveBeenCalledTimes(3);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(renderer.latest().words).toStrictEqual(wordsOf(QIITA, 100));
+  });
+
+  test("can be left by choosing another unit", async () => {
+    const api = fakeApi();
+    const { renderer } = await renderPage({ api });
+    api.fetchUnit.mockRejectedValueOnce(new Error("500"));
+    await click(tab("媒体"));
+
+    await click(tab("年"));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(renderer.latest().words).toStrictEqual(wordsOf(Y2026, 100));
   });
 
   test("leaves a unit that the list no longer has", async () => {
