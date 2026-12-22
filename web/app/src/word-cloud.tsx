@@ -1,34 +1,38 @@
-import { useEffect, type JSX, type RefObject } from "react";
+import { useCallback, type JSX } from "react";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./canvas-size";
 import type { RenderCloud } from "./cloud-renderer";
 import type { Word } from "./units";
 
+/** A canvas whose drawing has ended, and the words that are on it. */
+export interface DrawnCloud {
+  readonly canvas: HTMLCanvasElement;
+  readonly words: readonly Word[];
+}
+
 export const WordCloud = ({
-  ref,
   description,
   words,
   renderCloud,
   onDrawn,
 }: {
-  readonly ref: RefObject<HTMLCanvasElement | null>;
   /** The text alternative of the picture. */
   readonly description: string;
   readonly words: readonly Word[];
   readonly renderCloud: RenderCloud;
-  /** Called with the words whose drawing has ended. */
-  readonly onDrawn: (words: readonly Word[]) => void;
+  readonly onDrawn: (cloud: DrawnCloud) => void;
 }): JSX.Element => {
-  useEffect(() => {
-    if (ref.current === null) {
-      return;
-    }
-    return renderCloud(ref.current, words, () => {
-      onDrawn(words);
-    });
-  }, [ref, words, renderCloud, onDrawn]);
+  // Draws on the canvas when it appears and when the words change, and cancels before that
+  // and when the canvas goes away.
+  const draw = useCallback(
+    (canvas: HTMLCanvasElement) =>
+      renderCloud(canvas, words, () => {
+        onDrawn({ canvas, words });
+      }),
+    [words, renderCloud, onDrawn],
+  );
   return (
     <canvas
-      ref={ref}
+      ref={draw}
       className="word-cloud"
       role="img"
       aria-label={description}

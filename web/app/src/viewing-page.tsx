@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useEffect, useMemo, useState, type JSX } from "react";
 import { cloudDescription } from "./cloud-description";
 import type { RenderCloud } from "./cloud-renderer";
 import { PageHeader } from "./page-header";
@@ -9,10 +9,10 @@ import type { SavePng } from "./save-png";
 import { Statistics } from "./statistics";
 import { UnitPicker } from "./unit-picker";
 import { PANEL_ID, tabId, UnitTabs } from "./unit-tabs";
-import { UNIT_TYPES, type Word } from "./units";
+import { UNIT_TYPES } from "./units";
 import { useUnitChoice } from "./use-unit-choice";
 import { useWordCount } from "./use-word-count";
-import { WordCloud } from "./word-cloud";
+import { WordCloud, type DrawnCloud } from "./word-cloud";
 import { WordCountField } from "./word-count-field";
 import { WordTable } from "./word-table";
 
@@ -48,11 +48,11 @@ export const ViewingPage = ({
     }
   }, [selected, count.valid]);
 
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [drawnWords, setDrawnWords] = useState<readonly Word[]>();
+  const [drawnCloud, setDrawnCloud] = useState<DrawnCloud>();
   // Compared while rendering: an effect would leave a moment in which the old or half
   // drawn picture could still be saved.
-  const drawn = words !== undefined && drawnWords === words;
+  const finished =
+    words !== undefined && drawnCloud?.words === words ? drawnCloud : undefined;
 
   const unanalyzed = listing.status === "ready" && units.length === 0;
   let retry: (() => void) | undefined;
@@ -65,7 +65,7 @@ export const ViewingPage = ({
   if (retry === undefined && !unanalyzed) {
     if (detail === undefined) {
       progress = "読み込み中";
-    } else if (!drawn) {
+    } else if (finished === undefined) {
       progress = "描画中";
     }
   }
@@ -108,10 +108,10 @@ export const ViewingPage = ({
             <button
               type="button"
               className="download"
-              disabled={!drawn}
+              disabled={finished === undefined}
               onClick={() => {
-                if (canvas.current !== null && selected !== undefined) {
-                  savePng(canvas.current, pngName(selected, count.valid));
+                if (finished !== undefined && selected !== undefined) {
+                  savePng(finished.canvas, pngName(selected, count.valid));
                 }
               }}
             >
@@ -134,12 +134,11 @@ export const ViewingPage = ({
             <>
               <div className="card">
                 <WordCloud
-                  ref={canvas}
                   // Of the unit, however few of its words are drawn.
                   description={cloudDescription(detail.label, detail.words)}
                   words={words}
                   renderCloud={renderCloud}
-                  onDrawn={setDrawnWords}
+                  onDrawn={setDrawnCloud}
                 />
               </div>
               <Statistics stats={detail.stats} />
