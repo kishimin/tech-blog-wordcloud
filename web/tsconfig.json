@@ -18,6 +18,7 @@
       "@playwright/test": ["./node_modules/@playwright/test"],
       "jose": ["./node_modules/jose"],
       "miniflare": ["./node_modules/miniflare"],
+      "typescript": ["./node_modules/typescript"],
       "vitest": ["./node_modules/vitest"]
     }
   },
