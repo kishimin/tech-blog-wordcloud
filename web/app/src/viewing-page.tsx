@@ -159,7 +159,9 @@ export const ViewingPage = ({
               PNG をダウンロード
             </button>
           </div>
-          <p role="status">{progress}</p>
+          <p className="progress" role="status">
+            {progress}
+          </p>
           {unanalyzed ? <p className="notice">まだ解析されていません</p> : null}
           {failed === undefined ? null : (
             <div className="notice">
