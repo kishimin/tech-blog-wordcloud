@@ -5,6 +5,7 @@ import {
   button,
   click,
   fakeApi,
+  LISTING,
   renderPage,
   wordsOf,
   QIITA,
@@ -60,7 +61,7 @@ describe("when the public API cannot be read", () => {
     );
   });
 
-  test("reads only the chosen unit again after it failed", async () => {
+  test("reads the list and the chosen unit again after the unit failed", async () => {
     const api = fakeApi();
     const { renderer } = await renderPage({ api });
     api.fetchUnit.mockRejectedValueOnce(new Error("500"));
@@ -72,10 +73,77 @@ describe("when the public API cannot be read", () => {
 
     await click(button("再読み込み"));
 
-    expect(api.fetchUnits).toHaveBeenCalledTimes(1);
+    expect(api.fetchUnits).toHaveBeenCalledTimes(2);
+    expect(api.fetchUnits).toHaveBeenNthCalledWith(
+      1,
+      expect.any(AbortSignal),
+      false,
+    );
+    // Not from the cache, which may still hold the list that led to the failure.
+    expect(api.fetchUnits).toHaveBeenNthCalledWith(
+      2,
+      expect.any(AbortSignal),
+      true,
+    );
     expect(api.fetchUnit).toHaveBeenCalledTimes(3);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(renderer.latest().words).toStrictEqual(wordsOf(QIITA, 100));
+  });
+
+  test("leaves a unit that the list no longer has", async () => {
+    const api = fakeApi();
+    await renderPage({ api });
+    api.fetchUnit.mockRejectedValueOnce(new Error("404"));
+    await click(tab("媒体"));
+    api.fetchUnits.mockResolvedValue({
+      ...LISTING,
+      units: LISTING.units.filter(({ type }) => type !== "source"),
+    });
+
+    await click(button("再読み込み"));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(tab("全記事").getAttribute("aria-selected")).toBe("true");
+    expect(tab("媒体").disabled).toBe(true);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain(
+      ALL.label,
+    );
+    expect(window.location.search).toContain("type=all");
+    // The unit that is gone is not asked for again.
+    expect(api.fetchUnit).toHaveBeenCalledTimes(3);
+  });
+
+  test("keeps the chosen unit and the date while the list is read again", async () => {
+    const api = fakeApi();
+    await renderPage({ api });
+    api.fetchUnit.mockRejectedValueOnce(new Error("500"));
+    await click(tab("媒体"));
+    api.fetchUnits.mockReturnValue(new Promise(() => undefined));
+
+    await click(button("再読み込み"));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("読み込み中");
+    expect(tab("媒体").getAttribute("aria-selected")).toBe("true");
+    expect(tab("年").disabled).toBe(false);
+    expect(screen.getByRole("banner").textContent).toContain("2026/12/17");
+  });
+
+  test("offers to read again when the list cannot be read again", async () => {
+    const api = fakeApi();
+    await renderPage({ api });
+    api.fetchUnit.mockRejectedValueOnce(new Error("500"));
+    await click(tab("媒体"));
+    api.fetchUnits.mockRejectedValueOnce(new Error("500"));
+
+    await click(button("再読み込み"));
+
+    expect(screen.getByRole("alert").textContent).toBe("読み込めませんでした");
+    expect(tab("媒体").disabled).toBe(true);
+    await click(button("再読み込み"));
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain(
+      QIITA.label,
+    );
   });
 
   test("tells that it is reading again while a retry is under way", async () => {

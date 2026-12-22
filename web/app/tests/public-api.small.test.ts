@@ -45,6 +45,21 @@ describe("fetchUnits", () => {
     expect(requests).toStrictEqual([{ url: "/api/public/units", signal }]);
   });
 
+  test.each([
+    [false, "default"],
+    [true, "no-cache"],
+  ])("reads the list again: %s, with the cache %s", async (again, cache) => {
+    const caches: (string | undefined)[] = [];
+    const api = createPublicApi((_url, init) => {
+      caches.push(init.cache);
+      return Promise.resolve(Response.json(listing));
+    });
+
+    await api.fetchUnits(signal, again);
+
+    expect(caches).toStrictEqual([cache]);
+  });
+
   test("reads the list from before the first analysis", async () => {
     const { api } = answering(json({ analyzedAt: null, units: [] }));
 
