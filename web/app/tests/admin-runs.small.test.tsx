@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { AdminApiError, type FailureKind } from "../src/admin/admin-api";
 import type { Run } from "../src/admin/settings";
@@ -110,7 +110,6 @@ describe("the list of the runs", () => {
     await renderAdmin();
     expect(vi.getTimerCount()).toBe(1);
 
-    const { cleanup } = await import("@testing-library/react");
     cleanup();
 
     expect(vi.getTimerCount()).toBe(0);
