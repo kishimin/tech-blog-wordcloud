@@ -58,11 +58,16 @@ export const renderAdmin = async (api = fakeAdminApi()) => {
 
 /** A change that is sent, and answered only when the test says so. */
 export const held = () => {
-  const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+  let resolve: () => void = () => undefined;
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<void>((accept, refuse) => {
+    resolve = accept;
+    reject = refuse;
+  });
   return {
     send: () => promise,
     accept: async () => {
-      resolve(undefined);
+      resolve();
       await settle();
     },
     refuse: async (error: Error) => {
