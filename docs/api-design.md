@@ -78,7 +78,8 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 - 応答には `Cache-Control: no-store` を付ける。
 - 文字列は、NFKC で正規化して前後の空白を除いてから検査し、その形で保存する。文字数は Unicode のコードポイントで数える。
   「同じ語」「同じ表層形」も、この形の完全一致で決める（大文字と小文字は区別する）。
-- 除外語、`surface`、`normalizedForm` は 1〜50 文字で、制御文字を含まない。除外語と `surface` には `.` と `..` を使えない
+  大文字と小文字だけが違う表層形も別の登録として受け付けるが、解析の辞書では同じ見出しになる（`docs/design.md` 4.3）。
+- 除外語、`surface`、`normalizedForm` は 1〜50 文字で、制御文字と、対にならないサロゲートを含まない。除外語と `surface` には `.` と `..` を使えない
   （URL のパスとして読み替えられ、削除の要求を送れないため）。
 - `DELETE` のパスの語は URL エンコードし、保存されている形と完全に一致するものだけを消す。
 
@@ -112,7 +113,7 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 { "surface": "Cloudflare Workers", "reading": "クラウドフレアワーカーズ", "normalizedForm": "Cloudflare Workers", "pos": "proper" }
 ```
 
-- `surface`・`normalizedForm`: 1〜50 文字。`reading`: 全角のカタカナ（`ァ`〜`ヺ`）と長音符 `ー` だけの 1〜100 文字。半角のカタカナは、上の正規化で全角になるので受け付ける。`pos`: `proper`（固有名詞）か `common`（普通名詞）。
+- `surface`・`normalizedForm`: 1〜50 文字。`reading`: 全角のカタカナ（`ァ` U+30A1 〜 `ヺ` U+30FA。`ヴ`・`ヵ`・`ヶ` を含む）と長音符 `ー`（U+30FC）だけの 1〜100 文字。半角のカタカナは、上の正規化で全角になるので受け付ける。`pos`: `proper`（固有名詞）か `common`（普通名詞）。
 
 ### 解析の起動と状態
 
