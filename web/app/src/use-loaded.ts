@@ -8,11 +8,14 @@ export type Loaded<T> =
 
 /**
  * Reads what `load` returns, again whenever `load` changes. A response that arrives after
- * another `load` took its place is never shown.
+ * another `load` took its place is never shown. Without a `load`, nothing is read.
  */
-export const useLoaded = <T>(load: Load<T>): Loaded<T> => {
+export const useLoaded = <T>(load: Load<T> | undefined): Loaded<T> => {
   const [settled, setSettled] = useState<{ load: Load<T>; value: T }>();
   useEffect(() => {
+    if (load === undefined) {
+      return;
+    }
     const controller = new AbortController();
     void load(controller.signal).then((value) => {
       if (!controller.signal.aborted) {
@@ -23,7 +26,7 @@ export const useLoaded = <T>(load: Load<T>): Loaded<T> => {
       controller.abort();
     };
   }, [load]);
-  return settled?.load === load
+  return settled !== undefined && settled.load === load
     ? { status: "ready", value: settled.value }
     : { status: "loading" };
 };

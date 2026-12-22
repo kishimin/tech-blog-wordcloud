@@ -1,15 +1,23 @@
-import { useCallback, useMemo, useRef, useState, type JSX } from "react";
+import { useMemo, useRef, useState, type JSX } from "react";
 import type { RenderCloud } from "./cloud-renderer";
 import { formatJapanTime } from "./japan-time";
 import { pngName } from "./png-name";
 import type { PublicApi } from "./public-api";
 import type { SavePng } from "./save-png";
 import { Statistics } from "./statistics";
-import { ALL_UNIT, type Word } from "./units";
+import { UnitSelect } from "./unit-select";
+import { PANEL_ID, tabId, UnitTabs } from "./unit-tabs";
+import { ALL_UNIT, UNIT_TYPES, type ListedUnit, type UnitRef, type Word } from "./units";
 import { useLoaded } from "./use-loaded";
 import { WordCloud } from "./word-cloud";
 import { DEFAULT_WORD_COUNT, parseWordCount } from "./word-count";
 import { WordCountField } from "./word-count-field";
+
+const findUnit = (
+  units: readonly ListedUnit[],
+  { type, key }: UnitRef,
+): ListedUnit | undefined =>
+  units.find((unit) => unit.type === type && unit.key === key);
 
 export const ViewingPage = ({
   api,
@@ -21,9 +29,19 @@ export const ViewingPage = ({
   readonly savePng: SavePng;
 }): JSX.Element => {
   const listing = useLoaded(api.fetchUnits);
-  const loadUnit = useCallback(
-    (signal: AbortSignal) => api.fetchUnit(ALL_UNIT, signal),
-    [api],
+  const units = listing.status === "ready" ? listing.value.units : [];
+  const [requested, setRequested] = useState<UnitRef>(ALL_UNIT);
+  // All articles when the requested unit is not listed. The first unit covers the days on
+  // which the API has no unit of all articles (docs/design.md 3.3).
+  const selected =
+    findUnit(units, requested) ?? findUnit(units, ALL_UNIT) ?? units[0];
+  const selectedType = selected?.type ?? "all";
+  const loadUnit = useMemo(
+    () =>
+      selected === undefined
+        ? undefined
+        : (signal: AbortSignal) => api.fetchUnit(selected, signal),
+    [api, selected],
   );
   const unit = useLoaded(loadUnit);
   const detail = unit.status === "ready" ? unit.value : undefined;
@@ -49,6 +67,7 @@ export const ViewingPage = ({
   } else if (!drawn) {
     progress = "描画中";
   }
+  const unitsOfType = units.filter(({ type }) => type === selectedType);
 
   return (
     <>
@@ -59,45 +78,72 @@ export const ViewingPage = ({
         )}
       </header>
       <main>
-        <div className="controls">
-          <WordCountField
-            value={count.typed}
-            invalid={parseWordCount(count.typed) === undefined}
-            onChange={(typed) => {
-              setCount((previous) => ({
-                typed,
-                drawn: parseWordCount(typed) ?? previous.drawn,
-              }));
-            }}
-          />
-          <button
-            type="button"
-            className="download"
-            disabled={!drawn}
-            onClick={() => {
-              if (canvas.current !== null) {
-                savePng(canvas.current, pngName(ALL_UNIT, count.drawn));
-              }
-            }}
-          >
-            PNG をダウンロード
-          </button>
-        </div>
-        <p role="status">{progress}</p>
-        {detail === undefined || words === undefined ? null : (
-          <>
-            <div className="card">
-              <WordCloud
-                ref={canvas}
-                label={detail.label}
-                words={words}
-                renderCloud={renderCloud}
-                onDrawn={setDrawnWords}
+        <UnitTabs
+          selected={selectedType}
+          enabled={UNIT_TYPES.filter((type) =>
+            units.some((each) => each.type === type),
+          )}
+          onSelect={(type) => {
+            const first = units.find((each) => each.type === type);
+            if (first !== undefined && type !== selectedType) {
+              setRequested(first);
+            }
+          }}
+        />
+        <div
+          id={PANEL_ID}
+          className="panel"
+          role="tabpanel"
+          aria-labelledby={tabId(selectedType)}
+        >
+          <div className="controls">
+            {selected?.type === "source" || selected?.type === "year" ? (
+              <UnitSelect
+                name={selected.type === "source" ? "媒体" : "年"}
+                units={unitsOfType}
+                selected={selected}
+                onSelect={setRequested}
               />
-            </div>
-            <Statistics stats={detail.stats} />
-          </>
-        )}
+            ) : null}
+            <WordCountField
+              value={count.typed}
+              invalid={parseWordCount(count.typed) === undefined}
+              onChange={(typed) => {
+                setCount((previous) => ({
+                  typed,
+                  drawn: parseWordCount(typed) ?? previous.drawn,
+                }));
+              }}
+            />
+            <button
+              type="button"
+              className="download"
+              disabled={!drawn}
+              onClick={() => {
+                if (canvas.current !== null && selected !== undefined) {
+                  savePng(canvas.current, pngName(selected, count.drawn));
+                }
+              }}
+            >
+              PNG をダウンロード
+            </button>
+          </div>
+          <p role="status">{progress}</p>
+          {detail === undefined || words === undefined ? null : (
+            <>
+              <div className="card">
+                <WordCloud
+                  ref={canvas}
+                  label={detail.label}
+                  words={words}
+                  renderCloud={renderCloud}
+                  onDrawn={setDrawnWords}
+                />
+              </div>
+              <Statistics stats={detail.stats} />
+            </>
+          )}
+        </div>
       </main>
     </>
   );
