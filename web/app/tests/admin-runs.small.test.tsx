@@ -185,6 +185,7 @@ describe("a section that is not read yet", () => {
     expect(shown.queryByText("読み込み中")).toBeNull();
     expect(button("今すぐ更新").disabled).toBe(true);
 
+    shown.getByRole("button", { name: "再読み込み" }).focus();
     await click(shown.getByRole("button", { name: "再読み込み" }));
 
     expect(rows()).toHaveLength(1);
@@ -263,6 +264,25 @@ describe("updating now", () => {
     );
     await accept();
     expect(button("今すぐ更新").disabled).toBe(false);
+  });
+
+  test("cannot be asked for either when the list was refreshed meanwhile", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const api = await renderAdmin();
+    const { send, accept } = held();
+    api.requestAnalysis.mockImplementation(send);
+    await click(button("今すぐ更新"));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    await settle();
+    expect(api.fetchRuns).toHaveBeenCalledTimes(2);
+    api.fetchRuns.mockReturnValue(new Promise(() => undefined));
+
+    await accept();
+
+    expect(status()).not.toBe("");
+    expect(button("今すぐ更新").disabled).toBe(true);
   });
 
   test("cannot be asked for between a change and the list that has its request", async () => {

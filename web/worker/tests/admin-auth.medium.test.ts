@@ -148,7 +148,8 @@ describe("the algorithm of the token", () => {
       extractable: true,
     });
     // Without `alg`, the key itself does not say what it is for.
-    const { alg: _, ...anyRsa } = await exportJWK(publicKey);
+    const anyRsa = await exportJWK(publicKey);
+    expect(anyRsa).not.toHaveProperty("alg");
     const app = createApp({
       now: () => new Date(NOW),
       jwks: createLocalJWKSet({ keys: [] }),
