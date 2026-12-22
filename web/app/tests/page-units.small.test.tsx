@@ -67,14 +67,17 @@ describe("the tabs of the types of unit", () => {
   });
 
   test.each([
-    ["ArrowRight", "媒体"],
-    ["ArrowLeft", "記事"],
-    ["End", "記事"],
-    ["Home", "全記事"],
-  ])("move the choice and the focus by %s", async (key, name) => {
+    ["全記事", "ArrowRight", "媒体"],
+    ["全記事", "ArrowLeft", "記事"],
+    ["全記事", "End", "記事"],
+    ["全記事", "Home", "全記事"],
+    ["記事", "ArrowRight", "全記事"],
+    ["年", "ArrowLeft", "媒体"],
+  ])("move the choice and the focus from %s by %s", async (from, key, name) => {
     await renderPage();
+    await click(tab(from));
 
-    fireEvent.keyDown(tab("全記事"), { key });
+    fireEvent.keyDown(tab(from), { key });
     await settle();
 
     expect(selectedTabs()).toStrictEqual([name]);
