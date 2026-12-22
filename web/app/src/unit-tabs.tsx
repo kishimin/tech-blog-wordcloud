@@ -39,6 +39,10 @@ export const UnitTabs = ({
 }): JSX.Element => {
   const tabs = useRef(new Map<UnitType, HTMLButtonElement | null>());
   const move = (event: KeyboardEvent): void => {
+    // With a modifier, the key is a shortcut of the browser, such as going back.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
     const target = tabAfter(event.key, selected, enabled);
     if (target === undefined) {
       return;
