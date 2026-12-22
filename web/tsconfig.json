@@ -12,12 +12,21 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "paths": {
+      "@axe-core/playwright": ["./node_modules/@axe-core/playwright"],
+      "@playwright/test": ["./node_modules/@playwright/test"],
       "jose": ["./node_modules/jose"],
       "miniflare": ["./node_modules/miniflare"],
       "vitest": ["./node_modules/vitest"]
     }
   },
-  "include": ["*/src", "*/tests", "../acceptance", "vitest.config.ts"]
+  "include": [
+    "*/src",
+    "*/tests",
+    "../acceptance",
+    "*/vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
 }

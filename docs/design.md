@@ -308,12 +308,17 @@ async def analyze(
 - 文字の大きさは、頻度を最小から最大の間で 0〜1 にし、平方根をとって 14px〜120px に割り当てる。
   描く語の頻度がすべて同じとき（1 語だけのときを含む）は 0〜1 にできないので、語数 `n` から全語を同じ大きさ
   `min(120, max(14, sqrt(1280 × 720 / (8n))))` px にする。1 語なら 120px、300 語なら約 20px になる。
+- こうして決めた最初の大きさは、四捨五入して整数の px にする。Chromium は大きさの近いフォントを使い回すため、
+  小数のままだと直前に描いた内容によって字の形が変わり、同じ語でも PNG が一致しなくなる。下の 3/4 の縮小をした後は、
+  小数になることがある。
+- 決めた大きさでは画像に収まらない語（長い語、置く場所の残っていない語）は、収まるまで大きさを 3/4 ずつ縮めて描く。
+  語を黙って省くと、表にある語が画像に無いことになるためである。
 - 色は colormap `cool`。順位 `r`（0 始まり）、語数 `n` に対し `t = r / max(n - 1, 1)`、色は `rgb(255t, 255(1 - t), 255)`。
   画面の基調色（サクラピンク）とは別に、語の色はこの規則で決める。
 - 背景は `#0b1020`（濃紺）。`cool` の色はどれも明るく、白い背景では水色が読みにくいためである。
 - フォントは Noto Sans JP（太字）。読み込みが終わってから描く。
 - 単語数を変えたときは API を呼ばず、読み込み済みの 300 語から描き直す。300 語までを 1 秒以内に描き直す（NFR-5）。
-- PNG は `canvas.toBlob` で作り、ファイル名は `wordcloud-<unit_type>-<unit_key>-<語数>.png` とする（`:` は `-` に置き換える）。
+- PNG は `canvas.toBlob` で作り、ファイル名は `wordcloud-<unit_type>-<unit_key>-<語数>.png` とする（`:` は `-` に置き換える。語数は表示中の単語数で、描いた語の数ではない）。
 
 ## 6. セキュリティ
 
@@ -361,6 +366,8 @@ TypeScript は `web/**/src` のすべてである。ソースの隣に置いた�
 
 - `ci-pull-request.yml` のジョブは `python`、`typescript`、`markdown`、`workflows`、`secrets`、`acceptance-lock`、
   `mutation-python`、`mutation-typescript` とする。
+- 画面の検査（Playwright と axe）は、`typescript` ジョブの最後に行う。ジョブは 8 つに固定しているため、別のジョブにしない。
+  画面は Vite でビルドした成果物を `vite preview` で配信し、公開 API の応答はテストが返す。Worker も外部の通信も使わない。
 - SQL（D1）と画面の行は、対象のコードを置く Issue（SQL は D1 の Issue #3、画面は閲覧画面の Issue #7）で
   `ci-pull-request.yml` へ加える。開発基盤の Issue（#2）の時点では、検査する対象のコードがまだ無い（2026-12-18 オーナー承認）。
 - カバレッジの閾値は `pull_request` でだけ強制する（ADR-0065）。集計の単位は、Python は `analysis/src` 全体、
@@ -398,6 +405,7 @@ Worker のアプリは `web/worker/src/app.ts` の `createApp({ now, jwks })` �
 管理用 API（#8）ができるまで、テストは依頼を 3.1 の `analysis_runs` へ SQL で直接入れ、状態も同じ表から読む。
 
 Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブの Vitest で動かす（ADR-0069 に従い、ファイル名を列挙する）。
+画面の Acceptance Test も `acceptance/` に置き、`web/playwright.config.ts` の `testMatch` にファイル名を列挙して動かす。
 
 ## 8. デプロイ
 
@@ -407,7 +415,7 @@ Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブ�
   - ビルドコマンド: `bun install --frozen-lockfile && bun run build`
   - デプロイコマンド: `bunx wrangler d1 migrations apply DB --remote && bunx wrangler deploy`
   - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
-- `wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
+- `wrangler.jsonc` は、Static Assets の指定も含めて、デプロイの Issue（#9）で作る。それまで閲覧画面は配信されない。Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`）、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
   Worker の secret は使わない。
 
 Cloudflare 側は次のとおり作成済みである（2026-12-17）。
@@ -436,7 +444,7 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | 事項 | 扱い |
 | --- | --- |
 | 両方のアカウントが未設定、または取得がすべて失敗したときの扱い（3.3・4.1） | 要件に無いため、どちらも前回の結果を残す側に倒した（両方未設定は成功、すべて失敗は失敗として終える）。変えるときはオーナーの指示で要件ごと直す |
-| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
+| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。1 秒を超えたら、NFR-5 を満たしていないと PR に書き、Issue を立てる。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
 | `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#10 の手順 5 の後に本番で測り、超えるなら登録を分ける |
 | Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
