@@ -294,6 +294,8 @@ thead th {
 }
 
 tbody th {
+  /* A word can be 50 letters without a place to break, wider than a phone. */
+  overflow-wrap: anywhere;
   font-weight: 400;
 }
 
