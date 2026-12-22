@@ -1,13 +1,14 @@
 export type ErrorCode =
   | "validation_failed"
   | "unauthorized"
+  | "forbidden"
   | "not_found"
   | "conflict"
   | "internal_error";
 
 /** An error that the API answers with its own status and code (docs/api-design.md). */
 export class ApiError extends Error {
-  readonly status: 400 | 401 | 404 | 409 | 500;
+  readonly status: 400 | 401 | 403 | 404 | 409 | 500;
   readonly code: ErrorCode;
 
   constructor(status: ApiError["status"], code: ErrorCode, message: string) {
@@ -32,6 +33,13 @@ export function errorResponse(error: ApiError): Response {
     error.status,
   );
 }
+
+export const forbidden = (): ApiError =>
+  new ApiError(
+    403,
+    "forbidden",
+    "Cloudflare Access did not let this request pass",
+  );
 
 export const notFound = (): ApiError =>
   new ApiError(404, "not_found", "not found");

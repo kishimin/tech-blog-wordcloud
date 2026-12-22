@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /** `again` is true when the same `load` is asked for once more by `retry`. */
 export type Load<T> = (signal: AbortSignal, again: boolean) => Promise<T>;
@@ -61,11 +61,8 @@ export const useLoaded = <T>(
     settled.result.status === "ready"
       ? settled.result.value
       : undefined;
-  return {
-    ...current,
-    last,
-    retry: () => {
-      setAttempt((previous) => previous + 1);
-    },
-  };
+  const retry = useCallback(() => {
+    setAttempt((previous) => previous + 1);
+  }, []);
+  return { ...current, last, retry };
 };

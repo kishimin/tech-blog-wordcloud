@@ -25,6 +25,15 @@ export const VALID_CLAIMS = {
     "kishimin/tech-blog-wordcloud/.github/workflows/analyze.yml@refs/heads/main",
 };
 
+export const TEAM_DOMAIN = "https://made-up-team.cloudflareaccess.com";
+export const AUDIENCE = "made-up-audience";
+
+/** The settings of docs/design.md 8 that the check of Access reads. */
+export const ACCESS_SETTINGS = {
+  ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
+  ACCESS_AUD: AUDIENCE,
+};
+
 export const RUN_URL =
   "https://github.com/kishimin/tech-blog-wordcloud/actions/runs/123";
 
@@ -62,6 +71,8 @@ export type Row = Record<string, unknown>;
 export class Harness {
   readonly db: Database;
   readonly keys: Keys;
+  /** The Access teams whose keys were asked for. */
+  readonly askedTeams: string[] = [];
   #now: Date;
   readonly #app: ReturnType<typeof createApp>;
 
@@ -72,6 +83,10 @@ export class Harness {
     this.#app = createApp({
       now: () => new Date(this.#now),
       jwks: createLocalJWKSet({ keys: [keys.jwk] }),
+      accessJwks: (teamDomain) => {
+        this.askedTeams.push(teamDomain);
+        return createLocalJWKSet({ keys: [keys.jwk] });
+      },
     });
   }
 
@@ -110,18 +125,21 @@ export class Harness {
   }
 
   /** A token that is signed with the key the app does not trust. */
-  async tokenOfAnotherKey(): Promise<string> {
+  async tokenOfAnotherKey(claims: JWTPayload = VALID_CLAIMS): Promise<string> {
     const { privateKey } = await generateKeyPair("RS256");
-    return new SignJWT({ ...VALID_CLAIMS })
+    return new SignJWT({ ...claims })
       .setProtectedHeader({ alg: "RS256", kid: KEY_ID })
       .setExpirationTime(new Date(this.#now.getTime() + 60_000))
       .sign(privateKey);
   }
 
   /** A token whose algorithm is not RS256: a shared secret, or none at all. */
-  async tokenOfAnotherAlgorithm(kind: "hs256" | "none"): Promise<string> {
+  async tokenOfAnotherAlgorithm(
+    kind: "hs256" | "none",
+    required: JWTPayload = VALID_CLAIMS,
+  ): Promise<string> {
     const claims = {
-      ...VALID_CLAIMS,
+      ...required,
       exp: Math.floor(this.#now.getTime() / 1000) + 3600,
     };
     if (kind === "none") {
@@ -138,11 +156,12 @@ export class Harness {
     path: string,
     options: {
       authorization?: string | undefined;
+      headers?: Record<string, string>;
       body?: string;
     } = {},
     env: object = { DB: this.db },
   ): Promise<Reply> {
-    const headers = new Headers();
+    const headers = new Headers(options.headers);
     if (options.authorization !== undefined) {
       headers.set("Authorization", options.authorization);
     }
@@ -160,6 +179,32 @@ export class Harness {
       body = text;
     }
     return { status: response.status, headers: response.headers, body };
+  }
+
+  /** A token as Access issues it for the admin site. */
+  accessToken(options: TokenOptions = {}): Promise<string> {
+    return this.token({
+      ...options,
+      claims: { iss: TEAM_DOMAIN, aud: [AUDIENCE], ...options.claims },
+    });
+  }
+
+  /** Calls the admin API as the owner's browser does behind Access. */
+  async admin(
+    method: string,
+    path: string,
+    body?: unknown,
+    env: object = { DB: this.db, ...ACCESS_SETTINGS },
+  ): Promise<Reply> {
+    return this.send(
+      method,
+      `/api/admin${path}`,
+      {
+        headers: { "Cf-Access-Jwt-Assertion": await this.accessToken() },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      },
+      env,
+    );
   }
 
   /** Calls the internal API as the analysis workflow does, with a valid token. */

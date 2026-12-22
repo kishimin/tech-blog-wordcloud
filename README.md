@@ -28,10 +28,10 @@ Fetch the owner's Qiita and Zenn articles, count their words with Sudachi, and s
 ## About the Project
 
 The repository holds the analysis (`analysis/`, Python) and the Worker and screens (`web/`, TypeScript).
-The development foundation (the checks that every pull request has to pass) and the Worker's D1 schema and APIs exist so far:
-`web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token) and the public API (`/api/public`).
+The development foundation (the checks that every pull request has to pass), the Worker's D1 schema and APIs, and both screens exist so far:
+`web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token), the admin API (`/api/admin`, for the owner behind Cloudflare Access) and the public API (`/api/public`).
 `.github/workflows/analyze.yml` asks the Worker for work every five minutes and runs the analysis when there is some.
-The admin API and the screens come in later issues.
+`web/app/` holds the viewing page (`/`) and the admin site (`/admin/`). The deployment comes in a later issue.
 The requirements are in `docs/requirements.md` and the design is in `docs/design.md` (section 7 describes the checks).
 
 Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are the required checks of `main`.

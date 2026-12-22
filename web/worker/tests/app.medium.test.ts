@@ -32,7 +32,7 @@ describe("errors outside the endpoints", () => {
     "/",
     "/api/public/nothing",
     "/api/public/units/all",
-    "/api/admin/settings",
+    "/administration",
   ])("answers 404 in the common shape for %s", async (path) => {
     const reply = await api.send("GET", path);
 

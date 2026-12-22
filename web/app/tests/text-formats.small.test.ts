@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { cloudDescription } from "../src/cloud-description";
-import { formatJapanTime } from "../src/japan-time";
+import { formatJapanShortTime, formatJapanTime } from "../src/japan-time";
 import { pngName } from "../src/png-name";
 import { titleMatches } from "../src/title-match";
 import type { Word } from "../src/units";
@@ -36,6 +36,15 @@ describe("formatJapanTime", () => {
     ["2025-12-31T23:59:00.000Z", "2026/01/01 08:59"],
   ])("writes %s as %s", (time, written) => {
     expect(formatJapanTime(time)).toBe(written);
+  });
+});
+
+describe("formatJapanShortTime", () => {
+  test.each([
+    ["2026-12-16T21:03:12Z", "12/17 06:03"],
+    ["2025-12-31T15:00:00.000Z", "01/01 00:00"],
+  ])("writes %s as %s", (time, written) => {
+    expect(formatJapanShortTime(time)).toBe(written);
   });
 });
 

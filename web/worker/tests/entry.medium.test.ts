@@ -8,7 +8,13 @@ import {
   it,
   vi,
 } from "vitest";
-import { HarnessPool, RUN_URL, VALID_CLAIMS } from "./support/harness";
+import {
+  ACCESS_SETTINGS,
+  HarnessPool,
+  RUN_URL,
+  TEAM_DOMAIN,
+  VALID_CLAIMS,
+} from "./support/harness";
 import type { Harness } from "./support/harness";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -47,8 +53,8 @@ afterAll(async () => {
   await pool.dispose();
 });
 
-/** The only thing the entry is allowed to fetch is GitHub's key set, and here it is a stub. */
-function stubGithubKeys(): string[] {
+/** The only things the entry is allowed to fetch are key sets, and here they are a stub. */
+function stubKeySets(): string[] {
   const requested: string[] = [];
   vi.stubGlobal("fetch", (input: Request | URL | string) => {
     requested.push(
@@ -77,7 +83,7 @@ describe("the production entry", () => {
   });
 
   it("verifies the token against the key set that GitHub publishes, by the system clock", async () => {
-    const requested = stubGithubKeys();
+    const requested = stubKeySets();
     const entry = await loadEntry();
     const token = await api.token();
 
@@ -93,7 +99,7 @@ describe("the production entry", () => {
   });
 
   it("refuses a token that is already expired by the system clock", async () => {
-    stubGithubKeys();
+    stubKeySets();
     const entry = await loadEntry();
     const token = await new SignJWT({ ...VALID_CLAIMS })
       .setProtectedHeader({ alg: "RS256", kid: "test-key" })
@@ -111,7 +117,7 @@ describe("the production entry", () => {
   });
 
   it("refuses a request without a token before it asks GitHub for any key", async () => {
-    const requested = stubGithubKeys();
+    const requested = stubKeySets();
     const entry = await loadEntry();
 
     const response = await entry.fetch(
@@ -123,8 +129,35 @@ describe("the production entry", () => {
     expect(requested).toEqual([]);
   });
 
+  it("verifies the admin's token against the keys of the Access team, and fetches them once", async () => {
+    const requested = stubKeySets();
+    const entry = await loadEntry();
+    const ask = async (teamDomain: string) =>
+      entry.fetch(
+        new Request("https://example.com/api/admin/settings", {
+          headers: {
+            "Cf-Access-Jwt-Assertion": await api.accessToken({
+              claims: { iss: teamDomain },
+            }),
+          },
+        }),
+        { DB: api.db, ...ACCESS_SETTINGS, ACCESS_TEAM_DOMAIN: teamDomain },
+      );
+
+    expect((await ask(TEAM_DOMAIN)).status).toBe(200);
+    expect((await ask(TEAM_DOMAIN)).status).toBe(200);
+    expect(requested).toEqual([`${TEAM_DOMAIN}/cdn-cgi/access/certs`]);
+
+    const other = "https://other-team.cloudflareaccess.com";
+    expect((await ask(other)).status).toBe(200);
+    expect(requested).toEqual([
+      `${TEAM_DOMAIN}/cdn-cgi/access/certs`,
+      `${other}/cdn-cgi/access/certs`,
+    ]);
+  });
+
   it("starts the daily run when the system clock passes 6:00 JST, and records that time", async () => {
-    stubGithubKeys();
+    stubKeySets();
     const entry = await loadEntry();
     const claim = async () =>
       entry.fetch(

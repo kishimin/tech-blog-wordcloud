@@ -23,6 +23,11 @@ export interface D1Database {
 /** The Worker's bindings. */
 export interface Env {
   DB: D1Database;
+  /** The built pages. They are bound when the Worker is deployed. */
+  ASSETS?: { fetch(request: Request): Promise<Response> } | undefined;
+  /** The Access team that issues the tokens, as `https://<team>.cloudflareaccess.com`. */
+  ACCESS_TEAM_DOMAIN?: string | undefined;
+  ACCESS_AUD?: string | undefined;
 }
 
 export interface AppEnv {
@@ -36,4 +41,6 @@ export interface AppEnv {
 export interface AppOptions {
   now: () => Date;
   jwks: JWTVerifyGetKey;
+  /** The keys that an Access team signs with. Without it, the admin site stays closed. */
+  accessJwks?: (teamDomain: string) => JWTVerifyGetKey;
 }

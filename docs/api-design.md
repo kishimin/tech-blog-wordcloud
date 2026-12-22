@@ -73,6 +73,16 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 
 依頼は `analyze.yml` の 5 分ごとの確認で拾われる（`docs/design.md` 4.5）。Worker は GitHub を呼ばない。
 
+- 403 は、`/api/admin` の下のすべてのパスとメソッドで、ほかの検査より先に返す。何も読まず、何も変えない。
+- 400・404・409・500 を返したときは、変更も依頼も入らない。
+- 応答には `Cache-Control: no-store` を付ける。
+- 文字列は、NFKC で正規化して前後の空白を除いてから検査し、その形で保存する。文字数は Unicode のコードポイントで数える。
+  「同じ語」「同じ表層形」も、この形の完全一致で決める（大文字と小文字は区別する）。
+  大文字と小文字だけが違う表層形も別の登録として受け付けるが、解析の辞書では同じ見出しになる（`docs/design.md` 4.3）。
+- 除外語、`surface`、`normalizedForm` は 1〜50 文字で、制御文字と、対にならないサロゲートを含まない。除外語と `surface` には `.` と `..` を使えない
+  （URL のパスとして読み替えられ、削除の要求を送れないため）。
+- `DELETE` のパスの語は URL エンコードし、保存されている形と完全に一致するものだけを消す。
+
 ### `GET /api/admin/settings` / `PUT /api/admin/settings`
 
 ```json
@@ -80,7 +90,8 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 ```
 
 - `qiitaUserId`・`zennUsername`: 空文字は未設定。英数字・`_`・`-` だけ、1〜40 文字。
-- `includedPos`: 次の大分類から 1 つ以上。名詞、代名詞、形状詞、連体詞、副詞、接続詞、感動詞、動詞、形容詞、助動詞、助詞、接頭辞、接尾辞、記号、補助記号、空白。
+- `PUT` は 3 つの項目をすべて受け取り、まとめて置き換える。200 と上の `analysis` を返す。
+- `includedPos`: 次の大分類から 1 つ以上。重複は 1 つにまとめ、次の順にそろえて保存し、返す。名詞、代名詞、形状詞、連体詞、副詞、接続詞、感動詞、動詞、形容詞、助動詞、助詞、接頭辞、接尾辞、記号、補助記号、空白。
 
 ### 除外語
 
@@ -102,14 +113,14 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 { "surface": "Cloudflare Workers", "reading": "クラウドフレアワーカーズ", "normalizedForm": "Cloudflare Workers", "pos": "proper" }
 ```
 
-- `surface`・`normalizedForm`: 1〜50 文字。`reading`: カタカナ 1〜100 文字。`pos`: `proper`（固有名詞）か `common`（普通名詞）。
+- `surface`・`normalizedForm`: 1〜50 文字。`reading`: 全角のカタカナ（`ァ` U+30A1 〜 `ヺ` U+30FA。`ヴ`・`ヵ`・`ヶ` を含む）と長音符 `ー`（U+30FC）だけの 1〜100 文字。半角のカタカナは、上の正規化で全角になるので受け付ける。`pos`: `proper`（固有名詞）か `common`（普通名詞）。
 
 ### 解析の起動と状態
 
 | メソッド | パス | 内容 |
 | --- | --- | --- |
 | POST | `/api/admin/analysis` | 「今すぐ更新」。`reason: manual` の依頼を入れ、202 と `{ "analysis": { "requested": true } }` |
-| GET | `/api/admin/analysis` | 直近 10 件の依頼と実行の状態を D1 から返す |
+| GET | `/api/admin/analysis` | 直近 10 件の依頼と実行の状態を、`requestedAt` の新しい順（同じなら後に入った順）に D1 から返す |
 
 ```json
 {
