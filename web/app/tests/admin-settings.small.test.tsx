@@ -118,6 +118,31 @@ describe("the accounts", () => {
     expect(api.saveSettings).toHaveBeenLastCalledWith(kept);
   });
 
+  test("cannot be saved after a failure until they are read again", async () => {
+    const api = await renderAdmin();
+    api.saveSettings.mockRejectedValueOnce(new AdminApiError("unreachable"));
+    const { send, refuse } = held();
+    const kept = { ...SAVED, qiitaUserId: "new" };
+    api.fetchSettings
+      .mockImplementationOnce(() => send().then(() => kept))
+      .mockResolvedValue(kept);
+    const disabled = () =>
+      [save("アカウント"), save("品詞")].map((each) => each.disabled);
+    await type(qiita(), "new");
+
+    await click(save("アカウント"));
+    expect(disabled()).toEqual([true, true]);
+    await refuse(new Error("500"));
+    expect(disabled()).toEqual([true, true]);
+    await click(
+      section("アカウント").getByRole("button", { name: "再読み込み" }),
+    );
+
+    expect(disabled()).toEqual([false, false]);
+    await click(save("品詞"));
+    expect(api.saveSettings).toHaveBeenLastCalledWith(kept);
+  });
+
   test("stay typed when they cannot be saved", async () => {
     const api = fakeAdminApi();
     api.saveSettings.mockRejectedValue(new AdminApiError("server"));
