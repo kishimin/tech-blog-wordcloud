@@ -31,7 +31,8 @@ The repository holds the analysis (`analysis/`, Python) and the Worker and scree
 The development foundation (the checks that every pull request has to pass), the Worker's D1 schema and APIs, and both screens exist so far:
 `web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token), the admin API (`/api/admin`, for the owner behind Cloudflare Access) and the public API (`/api/public`).
 `.github/workflows/analyze.yml` asks the Worker for work every five minutes and runs the analysis when there is some.
-`web/app/` holds the viewing page (`/`) and the admin site (`/admin/`). The deployment comes in a later issue.
+`web/app/` holds the viewing page (`/`) and the admin site (`/admin/`).
+`web/wrangler.jsonc` describes the Worker that Cloudflare Workers Builds deploys from `main`; no workflow here deploys, so no Cloudflare token is stored.
 The requirements are in `docs/requirements.md` and the design is in `docs/design.md` (section 7 describes the checks).
 
 Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are the required checks of `main`.
@@ -58,13 +59,13 @@ Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are 
 | Python | 3.13 (`analysis/.python-version`) | `analysis/` |
 | uv | 0.13.4 | installing the locked Python dependencies (the version CI installs) |
 | Bun | 1.3.13 | installing the locked web dependencies and running its scripts (the version CI installs) |
-| Node.js | 22.12 or later, except 23 and 25 | runs Vitest, ESLint and Stryker (the range Vitest and Stryker declare in `engines`) |
+| Node.js | 22.19 or later, except 23 and 25 | runs Vitest, ESLint, Stryker and wrangler (the range they declare in `engines`) |
 | Git | current | the checks compare the branch with `origin/main` |
 | gitleaks | 8.30.1 | the `secrets` job |
 | actionlint | 1.7.12 | the `workflows` job |
 
 The Python tools (ruff, pyright, pytest, mutmut, zizmor) are locked in `analysis/uv.lock`.
-The web tools (Biome, ESLint, Vite, Vitest, Playwright, Stryker, markdownlint-cli2) are locked in `web/bun.lock`.
+The web tools (Biome, ESLint, Vite, Vitest, Playwright, Stryker, wrangler, markdownlint-cli2) are locked in `web/bun.lock`.
 No token or secret is needed to run any check.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
@@ -78,6 +79,8 @@ web/                 TypeScript (Bun workspace)
   app/               React. src and tests
   worker/            Hono Worker. src (app, OIDC check, runs, results, public API) and tests (small and medium, Miniflare D1)
   migrations/        D1 migrations (SQL), applied in file name order
+  wrangler.jsonc     the deployed Worker: assets, D1, and the Access settings
+  .dev.vars.example  the settings for a Worker on this machine
 acceptance/          acceptance tests; approved ones are never edited
 .github/workflows/   ci-pull-request.yml, analyze.yml and mutation-weekly.yml
 .github/scripts/     shell sourced by analyze.yml (the requests to the Worker)
@@ -130,9 +133,23 @@ It exits with 0 on success, with 1 when the settings cannot be had, the user dic
 `.github/workflows/analyze.yml` starts every five minutes and by hand (`workflow_dispatch`), and first asks the Worker whether there is a request (`claim`).
 Without one it ends within seconds and installs nothing; with one it runs `uv sync --locked`, the analysis, and then reports `success` or `failure` (`finish`), and the job fails when the analysis, the claim or the report fails.
 It reads no secret: each request to the Worker carries a new GitHub OIDC token.
-The Worker is not published yet, so every claim fails until it is.
-Keep the workflow off until then with `gh workflow disable analyze.yml`, and start it after the Worker is published with `gh workflow enable analyze.yml`.
+The Worker is not published until Workers Builds is connected (issue #10), so every claim fails until then.
+Keep the workflow off meanwhile with `gh workflow disable analyze.yml`, and start it after the Worker is published with `gh workflow enable analyze.yml`.
 A pull request that changes `acceptance/` is judged by the `acceptance-lock` job: adding files is fine, and editing a file needs the `atdd-unlock-approved` label.
+
+To run the built site on this machine, with a D1 database of its own:
+
+```bash
+cp web/.dev.vars.example web/.dev.vars
+bun run --cwd web build
+cd web
+bunx wrangler d1 migrations apply DB --local
+bunx wrangler dev
+```
+
+The admin site answers 403 there, because no real Access team issues a token for the made-up settings.
+
+Workers Builds deploys every push to `main` (`docs/design.md` section 8). Never add `--remote` or run `wrangler deploy` by hand: both change production.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
@@ -174,7 +191,7 @@ bun run --cwd web e2e
 ```
 
 `e2e:install` downloads the Chromium build that the locked Playwright needs, and does nothing when it is already there.
-`e2e` builds the screens, serves them on `127.0.0.1:47317` and answers the public API itself, so it needs no Worker and no network.
+`e2e` builds the screens and the Worker, serves the screens on `127.0.0.1:47317` and answers the public API itself, so it needs no Worker and no network.
 
 `markdown` job:
 
