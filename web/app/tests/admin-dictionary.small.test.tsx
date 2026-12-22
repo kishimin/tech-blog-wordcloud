@@ -11,6 +11,7 @@ import {
   renderAdmin,
   section,
   status,
+  submit,
 } from "./support/admin-page";
 import { button, click, type } from "./support/page";
 
@@ -112,7 +113,7 @@ describe("adding an entry", () => {
     await fill({ ...TURBINE, pos: "common" });
     await type(pos(), "proper");
 
-    await click(add());
+    expect(await submit(surface())).toBe(false);
 
     expect(api.addEntry.mock.calls).toEqual([[{ ...TURBINE, pos: "proper" }]]);
   });

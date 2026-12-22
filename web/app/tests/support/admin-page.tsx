@@ -1,5 +1,5 @@
 /** Renders the admin site with its API replaced, so that nothing leaves the test. */
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { AdminApi } from "../../src/admin/admin-api";
 import { AdminPage } from "../../src/admin/admin-page";
@@ -54,6 +54,13 @@ export const renderAdmin = async (api = fakeAdminApi()) => {
   render(<AdminPage api={api} />);
   await settle();
   return api;
+};
+
+/** Sends the form of an input as the Enter key does, and gives whether the page would load again. */
+export const submit = async (input: HTMLElement): Promise<boolean> => {
+  const loadsAgain = fireEvent.submit(input);
+  await settle();
+  return loadsAgain;
 };
 
 /** A change that is sent, and answered only when the test says so. */

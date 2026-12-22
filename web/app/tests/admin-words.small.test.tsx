@@ -11,6 +11,7 @@ import {
   renderAdmin,
   section,
   status,
+  submit,
   WAITING,
 } from "./support/admin-page";
 import { button, click, type } from "./support/page";
@@ -75,6 +76,15 @@ describe("adding an excluded word", () => {
     expect(word().value).toBe("こと");
     expect(alerts()).toEqual([]);
     expect(status()).toBe("");
+  });
+
+  test("can be asked for with the Enter key", async () => {
+    const api = await renderAdmin();
+    await type(word(), "ため");
+
+    expect(await submit(word())).toBe(false);
+
+    expect(api.addWord.mock.calls).toEqual([["ため"]]);
   });
 
   test("keeps the input when it fails", async () => {
@@ -152,7 +162,7 @@ describe("removing an excluded word", () => {
     expect(api.fetchWords).toHaveBeenCalledTimes(1);
   });
 
-  test("offers to give up first, where the focus goes", async () => {
+  test("offers to give up before it offers to remove", async () => {
     await renderAdmin();
     await click(button("「こと」を削除"));
 

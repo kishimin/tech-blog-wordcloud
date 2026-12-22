@@ -80,7 +80,7 @@ describe("reading", () => {
         { ...SETTINGS, qiitaUserId: 1 },
         { ...SETTINGS, zennUsername: null },
         { ...SETTINGS, includedPos: "名詞" },
-        { ...SETTINGS, includedPos: [1] },
+        { ...SETTINGS, includedPos: ["名詞", 1] },
       ],
     },
     {
@@ -93,6 +93,7 @@ describe("reading", () => {
         { words: ["こと"] },
         { words: [{ word: 1 }] },
         { words: [null] },
+        { words: [{ word: "こと" }, { word: 1 }] },
       ],
     },
     {

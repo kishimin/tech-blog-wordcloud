@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { AdminApiError } from "../src/admin/admin-api";
 import {
@@ -12,9 +12,10 @@ import {
   SAVED,
   section,
   status,
+  submit,
   WAITING,
 } from "./support/admin-page";
-import { button, click, settle, type } from "./support/page";
+import { button, click, type } from "./support/page";
 
 const SAVED_MESSAGE =
   "保存しました。解析を依頼しました（20 分以内に反映されます）";
@@ -61,11 +62,13 @@ describe("the accounts", () => {
 
   test("can be saved with the Enter key", async () => {
     const api = await renderAdmin();
+    await type(qiita(), "new");
 
-    fireEvent.submit(qiita());
-    await settle();
+    expect(await submit(qiita())).toBe(false);
 
-    expect(api.saveSettings).toHaveBeenCalledTimes(1);
+    expect(api.saveSettings.mock.calls).toEqual([
+      [{ ...SAVED, qiitaUserId: "new" }],
+    ]);
   });
 
   test("are not saved while one is wrong, which is told at the input", async () => {
@@ -173,6 +176,7 @@ describe("the parts of speech", () => {
     expect(document.activeElement).toBe(pos("名詞"));
     expect(api.saveSettings).not.toHaveBeenCalled();
 
+    expect(await submit(pos("名詞"))).toBe(false);
     await click(pos("空白"));
     expect(reasonOf(group())).toBeNull();
     await click(save("品詞"));

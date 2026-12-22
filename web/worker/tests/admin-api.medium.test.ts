@@ -51,7 +51,10 @@ function expectError(
 }
 
 describe("the settings", () => {
-  it("are given in the order of the contract, whatever order they were kept in", async () => {
+  it("are given in the order of the contract, not in that of the migration", async () => {
+    expect(
+      await api.rows("SELECT pos FROM included_pos ORDER BY rowid"),
+    ).toEqual(["名詞", "動詞", "形容詞", "形状詞"].map((pos) => ({ pos })));
     expect((await api.admin("GET", "/settings")).body).toEqual({
       qiitaUserId: "",
       zennUsername: "",
@@ -236,7 +239,7 @@ describe("the user dictionary", () => {
     { change: { surface: "." }, reason: "must be neither . nor .." },
     { change: { reading: "かな" }, reason: "must be 1 to 100 katakana" },
     { change: { normalizedForm: "" }, reason: "must be 1 to 50 characters" },
-    { change: { pos: "verb" }, reason: "pos" },
+    { change: { pos: "verb" }, reason: "pos: invalid_value" },
   ])("refuses $change with the reason", async ({ change, reason }) => {
     const reply = await api.admin("POST", "/user-dictionary", {
       ...ENTRY,
