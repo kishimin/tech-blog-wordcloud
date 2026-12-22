@@ -16,7 +16,26 @@ const responses: Record<string, unknown> = {
   },
 };
 
+/** Starts the app as the browser does, with a font that `load` reads. */
+const start = async (load: () => Promise<unknown>) => {
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { load },
+  });
+  const fetch = vi.fn((url: string) =>
+    Promise.resolve(Response.json(responses[url])),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const root = document.createElement("div");
+  root.id = "root";
+  document.body.append(root);
+  await act(() => import("../src/main"));
+  return { fetch, root };
+};
+
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.resetModules();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
@@ -24,19 +43,8 @@ afterEach(() => {
 describe("the entry of the app", () => {
   test("shows the page with the public API, the fonts and the library", async () => {
     const load = vi.fn(() => Promise.resolve([]));
-    Object.defineProperty(document, "fonts", {
-      configurable: true,
-      value: { load },
-    });
-    const fetch = vi.fn((url: string) =>
-      Promise.resolve(Response.json(responses[url])),
-    );
-    vi.stubGlobal("fetch", fetch);
-    const root = document.createElement("div");
-    root.id = "root";
-    document.body.append(root);
 
-    await act(() => import("../src/main"));
+    const { fetch, root } = await start(load);
 
     await vi.waitFor(() => {
       expect(wordCloud).toHaveBeenCalled();
@@ -45,5 +53,20 @@ describe("the entry of the app", () => {
     expect(root.contains(screen.getByRole("img"))).toBe(true);
     expect(load).toHaveBeenCalledWith('700 120px "Noto Sans JP"', "設計mＷ");
     expect(fetch).toHaveBeenCalledWith("/api/public/units", expect.anything());
+  });
+
+  test("reads the whole page again after the font could not be read", async () => {
+    const reload = vi
+      .spyOn(window.location, "reload")
+      .mockImplementation(() => undefined);
+
+    await start(() => Promise.reject(new Error("no font")));
+    const again = await screen.findByRole("button", { name: "再読み込み" });
+    await act(() => {
+      again.click();
+      return Promise.resolve();
+    });
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

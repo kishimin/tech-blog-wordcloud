@@ -36,6 +36,7 @@ const drawing = (loadFont = () => Promise.resolve()) => {
   };
 };
 
+const ignore = (): void => undefined;
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 const finish = (canvas: HTMLElement) =>
   canvas.dispatchEvent(new CustomEvent("wordcloudstop"));
@@ -47,7 +48,7 @@ describe("createRenderCloud", () => {
       () => new Promise<void>((resolve) => (read = resolve)),
     );
 
-    render(canvas, words, () => undefined);
+    render(canvas, words, () => undefined, ignore);
     await settled();
 
     expect(drawn).toStrictEqual([]);
@@ -66,7 +67,7 @@ describe("createRenderCloud", () => {
   test("places the words the same way every time, by size and rank", async () => {
     const { render, drawn, canvas } = drawing();
 
-    render(canvas, words, () => undefined);
+    render(canvas, words, () => undefined, ignore);
     await settled();
 
     const options = drawn[0]?.options;
@@ -95,7 +96,7 @@ describe("createRenderCloud", () => {
     const { render, canvas } = drawing();
     const onDrawn = vi.fn();
 
-    render(canvas, words, onDrawn);
+    render(canvas, words, onDrawn, ignore);
     await settled();
     expect(onDrawn).not.toHaveBeenCalled();
     finish(canvas);
@@ -104,21 +105,46 @@ describe("createRenderCloud", () => {
     expect(onDrawn).toHaveBeenCalledTimes(1);
   });
 
-  test("draws with another font when the font cannot be read", async () => {
+  test("draws nothing and tells it when the font cannot be read", async () => {
     const { render, drawn, canvas } = drawing(() =>
       Promise.reject(new Error("no font")),
     );
+    const onDrawn = vi.fn();
+    const onFailed = vi.fn();
 
-    render(canvas, words, () => undefined);
+    render(canvas, words, onDrawn, onFailed);
     await settled();
 
-    expect(drawn).toHaveLength(1);
+    // Another font would give a picture that differs from reader to reader.
+    expect(drawn).toStrictEqual([]);
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onDrawn).not.toHaveBeenCalled();
+  });
+
+  test("ignores a failure that arrives after the drawing was cancelled", async () => {
+    let fail = (): void => undefined;
+    const { render, canvas } = drawing(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = () => {
+            reject(new Error("no font"));
+          };
+        }),
+    );
+    const onFailed = vi.fn();
+
+    const cancel = render(canvas, words, () => undefined, onFailed);
+    cancel();
+    fail();
+    await settled();
+
+    expect(onFailed).not.toHaveBeenCalled();
   });
 
   test("draws a unit without a word, so that it can finish", async () => {
     const { render, drawn, canvas } = drawing();
 
-    render(canvas, [], () => undefined);
+    render(canvas, [], () => undefined, ignore);
     await settled();
 
     expect(drawn[0]?.options.list).toStrictEqual([]);
@@ -127,7 +153,7 @@ describe("createRenderCloud", () => {
   test("never starts a drawing cancelled while the font was read", async () => {
     const { render, drawn, stop, canvas } = drawing();
 
-    render(canvas, words, () => undefined)();
+    render(canvas, words, () => undefined, ignore)();
     await settled();
 
     expect(drawn).toStrictEqual([]);
@@ -138,7 +164,7 @@ describe("createRenderCloud", () => {
     const { render, stop, canvas } = drawing();
     const onDrawn = vi.fn();
 
-    const cancel = render(canvas, words, onDrawn);
+    const cancel = render(canvas, words, onDrawn, ignore);
     await settled();
     cancel();
     finish(canvas);

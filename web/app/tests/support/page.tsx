@@ -91,14 +91,15 @@ interface Drawing {
   readonly canvas: HTMLCanvasElement;
   readonly words: readonly Word[];
   readonly onDrawn: () => void;
+  readonly onFailed: () => void;
   readonly cancel: () => void;
 }
 
 export const fakeRenderer = () => {
   const drawings: Drawing[] = [];
-  const renderCloud: RenderCloud = (canvas, words, onDrawn) => {
+  const renderCloud: RenderCloud = (canvas, words, onDrawn, onFailed) => {
     const cancel = vi.fn();
-    drawings.push({ canvas, words, onDrawn, cancel });
+    drawings.push({ canvas, words, onDrawn, onFailed, cancel });
     return cancel;
   };
   const latest = (): Drawing => {
@@ -113,7 +114,13 @@ export const fakeRenderer = () => {
       latest().onDrawn();
     });
   };
-  return { renderCloud, drawings, latest, finish };
+  /** Ends the latest drawing as one whose font could not be read. */
+  const fail = (): void => {
+    act(() => {
+      latest().onFailed();
+    });
+  };
+  return { renderCloud, drawings, latest, finish, fail };
 };
 
 /** Lets the responses that are already there reach the page. */
@@ -130,15 +137,17 @@ export const renderPage = async ({
   window.history.replaceState(null, "", `/${search}`);
   const renderer = fakeRenderer();
   const savePng = vi.fn<SavePng>();
+  const reloadPage = vi.fn<() => void>();
   const view = render(
     <ViewingPage
       api={api}
       renderCloud={renderer.renderCloud}
       savePng={savePng}
+      reloadPage={reloadPage}
     />,
   );
   await settle();
-  return { ...view, api, renderer, savePng };
+  return { ...view, api, renderer, savePng, reloadPage };
 };
 
 export const click = async (element: HTMLElement) => {
