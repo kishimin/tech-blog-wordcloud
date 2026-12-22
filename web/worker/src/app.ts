@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { adminSite } from "./admin-site";
 import { ApiError, errorResponse, notFound } from "./errors";
 import { internalRoutes } from "./internal-routes";
 import { publicRoutes } from "./public-routes";
@@ -6,10 +7,11 @@ import type { AppEnv, AppOptions } from "./types";
 
 export type { AppOptions, Env } from "./types";
 
-/** The Worker's whole API, with the clock and the OIDC public keys given by the caller. */
+/** The Worker's whole API, with the clock and the public keys given by the caller. */
 export function createApp(options: AppOptions): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.route("/api/internal", internalRoutes(options));
+  app.route("/admin", adminSite(options));
   app.route("/api/public", publicRoutes());
   app.notFound(() => errorResponse(notFound()));
   app.onError((error) => {
