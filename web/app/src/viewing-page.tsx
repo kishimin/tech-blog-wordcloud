@@ -13,6 +13,7 @@ import { useLoaded } from "./use-loaded";
 import { WordCloud } from "./word-cloud";
 import { DEFAULT_WORD_COUNT, parseWordCount } from "./word-count";
 import { WordCountField } from "./word-count-field";
+import { WordTable } from "./word-table";
 
 const findUnit = (
   units: readonly ListedUnit[],
@@ -151,6 +152,7 @@ export const ViewingPage = ({
               <Statistics stats={detail.stats} />
             </>
           )}
+          <WordTable words={words} />
         </div>
       </main>
     </>
