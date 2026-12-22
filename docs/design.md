@@ -412,7 +412,7 @@ Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブ�
   - ビルドコマンド: `bun install --frozen-lockfile && bun run build`
   - デプロイコマンド: `bunx wrangler d1 migrations apply DB --remote && bunx wrangler deploy`
   - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
-- `wrangler.jsonc` は、デプロイの Issue（#9）で作る。Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`）、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
+- `wrangler.jsonc` は、Static Assets の指定も含めて、デプロイの Issue（#9）で作る。それまで閲覧画面は配信されない。Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`）、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
   Worker の secret は使わない。
 
 Cloudflare 側は次のとおり作成済みである（2026-12-17）。
@@ -441,7 +441,7 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | 事項 | 扱い |
 | --- | --- |
 | 両方のアカウントが未設定、または取得がすべて失敗したときの扱い（3.3・4.1） | 要件に無いため、どちらも前回の結果を残す側に倒した（両方未設定は成功、すべて失敗は失敗として終える）。変えるときはオーナーの指示で要件ごと直す |
-| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
+| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。1 秒を超えたら、NFR-5 を満たしていないと PR に書き、Issue を立てる。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
 | `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#10 の手順 5 の後に本番で測り、超えるなら登録を分ける |
 | Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
