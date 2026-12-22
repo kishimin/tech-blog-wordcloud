@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { cloudDescription } from "./cloud-description";
 import type { RenderCloud } from "./cloud-renderer";
 import { PageHeader } from "./page-header";
@@ -77,6 +77,7 @@ export const ViewingPage = ({
     }
   }
   const selectedType = selected?.type ?? "all";
+  const panel = useRef<HTMLDivElement>(null);
 
   return (
     <>
@@ -95,6 +96,9 @@ export const ViewingPage = ({
           }}
         />
         <div
+          ref={panel}
+          // Takes the focus when the button to read again goes away.
+          tabIndex={-1}
           id={PANEL_ID}
           className="panel"
           role="tabpanel"
@@ -128,7 +132,14 @@ export const ViewingPage = ({
           {retry === undefined ? null : (
             <div className="notice">
               <p role="alert">読み込めませんでした</p>
-              <button type="button" className="reload" onClick={retry}>
+              <button
+                type="button"
+                className="reload"
+                onClick={() => {
+                  panel.current?.focus();
+                  retry();
+                }}
+              >
                 再読み込み
               </button>
             </div>
