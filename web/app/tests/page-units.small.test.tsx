@@ -182,4 +182,32 @@ describe("a unit that arrives late", () => {
     expect(label()).toContain("2026年");
     expect(renderer.latest().words).toStrictEqual(wordsOf(Y2026, 100));
   });
+
+  test("never replaces it by failing either", async () => {
+    const api = fakeApi();
+    const { renderer } = await renderPage({ api });
+    let fail = (): void => {
+      throw new Error("not waiting");
+    };
+    api.fetchUnit.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = () => {
+            reject(new Error("aborted"));
+          };
+        }),
+    );
+    await click(tab("媒体"));
+    await click(tab("年"));
+
+    // As `fetch` does when its request is aborted.
+    await act(async () => {
+      fail();
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(label()).toContain("2026年");
+    expect(renderer.latest().words).toStrictEqual(wordsOf(Y2026, 100));
+  });
 });
