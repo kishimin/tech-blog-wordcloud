@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { screen } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   click,
   fakeApi,
@@ -16,6 +16,10 @@ import {
 const selectedTab = () =>
   screen.getByRole("tab", { selected: true }).textContent;
 const field = () => screen.getByRole<HTMLInputElement>("textbox");
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("the address of the page", () => {
   test.each([
