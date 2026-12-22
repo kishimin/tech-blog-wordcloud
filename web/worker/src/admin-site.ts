@@ -7,11 +7,16 @@ import type { AppEnv, AppOptions } from "./types";
 export function adminSite(options: AppOptions): Hono<AppEnv> {
   const site = new Hono<AppEnv>();
   site.use("*", accessAuth(options));
-  site.get("*", (c) => {
+  site.get("*", async (c) => {
     if (c.env.ASSETS === undefined) {
       throw notFound();
     }
-    return c.env.ASSETS.fetch(c.req.raw);
+    // Copied, because the headers of a fetched response cannot be changed.
+    const page = await c.env.ASSETS.fetch(c.req.raw);
+    const response = new Response(page.body, page);
+    // Another site could lay the page under its own and lead the owner's clicks to it.
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    return response;
   });
   return site;
 }
