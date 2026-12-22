@@ -29,6 +29,12 @@ describe("opening the viewing page", () => {
     expect(canvas().getAttribute("aria-label")).not.toContain("all-5");
   });
 
+  test("describes the unit by its top words, even when fewer are drawn", async () => {
+    await renderPage({ search: "?limit=2" });
+
+    expect(canvas().getAttribute("aria-label")).toContain("all-4");
+  });
+
   test("shows the statistics with digits grouped", async () => {
     await renderPage();
 
