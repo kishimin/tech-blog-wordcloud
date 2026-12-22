@@ -15,12 +15,12 @@ export const Statistics = ({
   // The group is around the list: a role on the list itself would hide its terms.
   <div role="group" aria-label="統計">
     <dl className="statistics">
-    {NAMES.map(([key, name]) => (
-      <div key={key}>
-        <dt>{name}</dt>
-        <dd>{stats[key].toLocaleString("en-US")}</dd>
-      </div>
-    ))}
+      {NAMES.map(([key, name]) => (
+        <div key={key}>
+          <dt>{name}</dt>
+          <dd>{stats[key].toLocaleString("en-US")}</dd>
+        </div>
+      ))}
     </dl>
   </div>
 );

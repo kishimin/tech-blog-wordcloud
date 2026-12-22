@@ -27,7 +27,13 @@ const drawing = (loadFont = () => Promise.resolve()) => {
       return loadFont();
     },
   });
-  return { render, drawn, stop, fonts, canvas: document.createElement("canvas") };
+  return {
+    render,
+    drawn,
+    stop,
+    fonts,
+    canvas: document.createElement("canvas"),
+  };
 };
 
 const settled = () => new Promise((resolve) => setImmediate(resolve));

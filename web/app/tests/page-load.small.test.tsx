@@ -1,12 +1,7 @@
 // @vitest-environment happy-dom
 import { screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import {
-  ALL,
-  fakeApi,
-  renderPage,
-  wordsOf,
-} from "./support/page";
+import { ALL, fakeApi, renderPage, wordsOf } from "./support/page";
 
 const canvas = () => screen.getByRole<HTMLCanvasElement>("img");
 
@@ -23,9 +18,7 @@ describe("opening the viewing page", () => {
   test("describes the picture by the unit and its top words", async () => {
     await renderPage();
 
-    expect(canvas().getAttribute("aria-label")).toMatch(
-      /全記事.*all-0.*all-4/,
-    );
+    expect(canvas().getAttribute("aria-label")).toMatch(/全記事.*all-0.*all-4/);
     expect(canvas().getAttribute("aria-label")).not.toContain("all-5");
   });
 

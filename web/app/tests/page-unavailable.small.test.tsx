@@ -27,7 +27,9 @@ describe("before any analysis", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("");
     expect(
-      screen.getAllByRole<HTMLButtonElement>("tab").map((each) => each.disabled),
+      screen
+        .getAllByRole<HTMLButtonElement>("tab")
+        .map((each) => each.disabled),
     ).toStrictEqual([true, true, true, true]);
     expect(field().disabled).toBe(true);
     expect(button("PNG をダウンロード").disabled).toBe(true);

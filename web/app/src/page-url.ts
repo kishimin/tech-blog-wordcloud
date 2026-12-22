@@ -14,8 +14,7 @@ export const readPageUrl = (search: string): PageView => {
   return {
     // Whether such a unit exists is only known once the list is read.
     unit: isUnitType(type) && key ? { type, key } : ALL_UNIT,
-    wordCount:
-      parseWordCount(query.get("limit") ?? "") ?? DEFAULT_WORD_COUNT,
+    wordCount: parseWordCount(query.get("limit") ?? "") ?? DEFAULT_WORD_COUNT,
   };
 };
 

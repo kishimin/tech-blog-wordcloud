@@ -10,7 +10,13 @@ import type { SavePng } from "./save-png";
 import { Statistics } from "./statistics";
 import { UnitSelect } from "./unit-select";
 import { PANEL_ID, tabId, UnitTabs } from "./unit-tabs";
-import { ALL_UNIT, UNIT_TYPES, type ListedUnit, type UnitRef, type Word } from "./units";
+import {
+  ALL_UNIT,
+  UNIT_TYPES,
+  type ListedUnit,
+  type UnitRef,
+  type Word,
+} from "./units";
 import { useLoaded } from "./use-loaded";
 import { WordCloud } from "./word-cloud";
 import { parseWordCount } from "./word-count";

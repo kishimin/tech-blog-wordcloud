@@ -1,5 +1,11 @@
 /** Renders the viewing page with its boundaries replaced, so that nothing leaves the test. */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import type { RenderCloud } from "../../src/cloud-renderer";
 import type { PublicApi } from "../../src/public-api";
@@ -58,10 +64,10 @@ export const LISTING: UnitListing = {
 
 /** `count` words named after the unit, by descending frequency. */
 export const wordsOf = (unit: UnitRef, count: number): Word[] =>
-  Array.from({ length: count }, (_, index): Word => [
-    `${unit.key}-${String(index)}`,
-    2000 - index,
-  ]);
+  Array.from(
+    { length: count },
+    (_, index): Word => [`${unit.key}-${String(index)}`, 2000 - index],
+  );
 
 export const detailOf = (unit: ListedUnit, words = 150): UnitDetail => ({
   ...unit,

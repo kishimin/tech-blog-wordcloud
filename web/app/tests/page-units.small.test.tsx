@@ -119,22 +119,25 @@ describe("the choice of a medium or a year", () => {
   test.each([
     ["媒体", ["Qiita", "Zenn"], ZENN],
     ["年", ["2026年", "2025年"], Y2025],
-  ])("lists the units of %s and shows the chosen one", async (name, labels, other) => {
-    const { renderer, savePng } = await renderPage();
-    await click(tab(name));
-    expect(options(select(name))).toStrictEqual(labels);
+  ])(
+    "lists the units of %s and shows the chosen one",
+    async (name, labels, other) => {
+      const { renderer, savePng } = await renderPage();
+      await click(tab(name));
+      expect(options(select(name))).toStrictEqual(labels);
 
-    await type(select(name), other.key);
+      await type(select(name), other.key);
 
-    expect(select(name).value).toBe(other.key);
-    expect(renderer.latest().words).toStrictEqual(wordsOf(other, 100));
-    renderer.finish();
-    await click(button("PNG をダウンロード"));
-    expect(savePng).toHaveBeenCalledWith(
-      expect.any(HTMLCanvasElement),
-      `wordcloud-${other.type}-${other.key}-100.png`,
-    );
-  });
+      expect(select(name).value).toBe(other.key);
+      expect(renderer.latest().words).toStrictEqual(wordsOf(other, 100));
+      renderer.finish();
+      await click(button("PNG をダウンロード"));
+      expect(savePng).toHaveBeenCalledWith(
+        expect.any(HTMLCanvasElement),
+        `wordcloud-${other.type}-${other.key}-100.png`,
+      );
+    },
+  );
 });
 
 describe("a unit that arrives late", () => {
