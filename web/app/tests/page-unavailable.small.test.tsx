@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import {
   button,
@@ -26,7 +26,6 @@ describe("before any analysis", () => {
     expect(screen.getByText("まだ解析されていません")).toBeDefined();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("");
     expect(
       screen
         .getAllByRole<HTMLButtonElement>("tab")
@@ -36,6 +35,34 @@ describe("before any analysis", () => {
     expect(button("PNG をダウンロード").disabled).toBe(true);
     expect(screen.getByRole("banner").textContent).toBe("Tech Blog Word Cloud");
     expect(api.fetchUnit).not.toHaveBeenCalled();
+  });
+});
+
+describe("the announcement that nothing is analyzed", () => {
+  test("is made by the status that told of the reading", async () => {
+    const api = fakeApi(NO_RESULTS);
+    let arrive = (): void => undefined;
+    api.fetchUnits.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = () => {
+            resolve(NO_RESULTS);
+          };
+        }),
+    );
+    await renderPage({ api });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("読み込み中");
+
+    await act(async () => {
+      arrive();
+      await Promise.resolve();
+    });
+
+    // A live region is only read out when it was there before its text changed.
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("まだ解析されていません");
+    expect(screen.getAllByText("まだ解析されていません")).toHaveLength(1);
   });
 });
 
