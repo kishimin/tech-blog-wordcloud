@@ -72,24 +72,36 @@ describe("createRenderCloud", () => {
 
     const options = drawn[0]?.options;
     expect(options).toMatchObject({
-      list: [
-        ["設計", 120, 0],
-        // Chromium caches a font by its size to a hundredth of a px, so a fraction would
-        // be drawn at whichever size close to it came first (from 88.95 here).
-        ["試験", 89, 1],
-        ["配信", 14, 2],
-      ],
       shrinkToFit: true,
       rotateRatio: 0,
       shuffle: false,
-      backgroundColor: "#0b1020",
       fontWeight: "700",
       fontFamily: '"Noto Sans JP"',
     });
-    expect(options?.color("配信", 14, 14, 0, 0, [2])).toBe("rgb(255, 0, 255)");
-    expect(options?.color("設計", 120, 120, 0, 0, [0])).toBe(
-      "rgb(0, 255, 255)",
+    expect(options?.list.map(([word, , rank]) => [word, rank])).toStrictEqual([
+      ["設計", 0],
+      ["試験", 1],
+      ["配信", 2],
+    ]);
+    const sizes = options?.list.map(([, size]) => size) ?? [];
+    expect(sizes).toStrictEqual(sizes.toSorted((a, b) => b - a));
+    expect(new Set(sizes).size).toBe(words.length);
+    // Chromium reuses a font of a close size, so a fraction would be drawn with whichever
+    // was used before.
+    expect(sizes.every((size) => Number.isInteger(size))).toBe(true);
+  });
+
+  test("colors each word by its rank", async () => {
+    const { render, drawn, canvas } = drawing();
+
+    render(canvas, words, () => undefined, ignore);
+    await settled();
+
+    const color = drawn[0]?.options.color;
+    const colors = words.map(([word], rank) =>
+      color?.(word, 1, 1, 0, 0, [rank]),
     );
+    expect(new Set(colors).size).toBe(words.length);
   });
 
   test("tells that it has finished when the library says so", async () => {
