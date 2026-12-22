@@ -1,33 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ArticleCombobox } from "./article-combobox";
 import { cloudDescription } from "./cloud-description";
 import type { RenderCloud } from "./cloud-renderer";
-import { formatJapanTime } from "./japan-time";
+import { PageHeader } from "./page-header";
 import { pageSearch, readPageUrl } from "./page-url";
 import { pngName } from "./png-name";
 import type { PublicApi } from "./public-api";
 import type { SavePng } from "./save-png";
 import { Statistics } from "./statistics";
-import { UnitSelect } from "./unit-select";
+import { UnitPicker } from "./unit-picker";
 import { PANEL_ID, tabId, UnitTabs } from "./unit-tabs";
-import {
-  ALL_UNIT,
-  UNIT_TYPES,
-  type ListedUnit,
-  type UnitRef,
-  type Word,
-} from "./units";
-import { useLoaded } from "./use-loaded";
+import { UNIT_TYPES, type Word } from "./units";
+import { useUnitChoice } from "./use-unit-choice";
+import { useWordCount } from "./use-word-count";
 import { WordCloud } from "./word-cloud";
-import { parseWordCount } from "./word-count";
 import { WordCountField } from "./word-count-field";
 import { WordTable } from "./word-table";
-
-const findUnit = (
-  units: readonly ListedUnit[],
-  { type, key }: UnitRef,
-): ListedUnit | undefined =>
-  units.find((unit) => unit.type === type && unit.key === key);
 
 export const ViewingPage = ({
   api,
@@ -38,75 +25,59 @@ export const ViewingPage = ({
   readonly renderCloud: RenderCloud;
   readonly savePng: SavePng;
 }): JSX.Element => {
-  const listing = useLoaded(api.fetchUnits);
-  const units = listing.status === "ready" ? listing.value.units : [];
   const [shared] = useState(() => readPageUrl(window.location.search));
-  const [requested, setRequested] = useState<UnitRef>(shared.unit);
-  // All articles when the requested unit is not listed. The first unit covers the days on
-  // which the API has no unit of all articles (docs/design.md 3.3).
-  const selected =
-    findUnit(units, requested) ?? findUnit(units, ALL_UNIT) ?? units[0];
-  const selectedType = selected?.type ?? "all";
-  const loadUnit = useMemo(
-    () =>
-      selected === undefined
-        ? undefined
-        : (signal: AbortSignal) => api.fetchUnit(selected, signal),
-    [api, selected],
+  const { listing, units, selected, choose, unit } = useUnitChoice(
+    api,
+    shared.unit,
   );
-  const unit = useLoaded(loadUnit);
+  const count = useWordCount(shared.wordCount);
   const detail = unit.status === "ready" ? unit.value : undefined;
-  const [count, setCount] = useState({
-    typed: String(shared.wordCount),
-    // The last valid one, which the picture and the saved name keep.
-    drawn: shared.wordCount,
-  });
   const words = useMemo(
-    () => detail?.words.slice(0, count.drawn),
-    [detail, count.drawn],
+    () => detail?.words.slice(0, count.valid),
+    [detail, count.valid],
   );
+
   useEffect(() => {
     if (selected !== undefined) {
       // Replaced, so that the back button leaves the page instead of undoing each change.
       window.history.replaceState(
         window.history.state,
         "",
-        pageSearch({ unit: selected, wordCount: count.drawn }),
+        pageSearch({ unit: selected, wordCount: count.valid }),
       );
     }
-  }, [selected, count.drawn]);
+  }, [selected, count.valid]);
+
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawnWords, setDrawnWords] = useState<readonly Word[]>();
   // Compared while rendering: an effect would leave a moment in which the old or half
   // drawn picture could still be saved.
   const drawn = words !== undefined && drawnWords === words;
-  const analyzedAt =
-    listing.status === "ready" ? listing.value.analyzedAt : null;
+
   const unanalyzed = listing.status === "ready" && units.length === 0;
-  let failed: (() => void) | undefined;
+  let retry: (() => void) | undefined;
   if (listing.status === "failed") {
-    failed = listing.retry;
+    retry = listing.retry;
   } else if (unit.status === "failed") {
-    failed = unit.retry;
+    retry = unit.retry;
   }
   let progress = "";
-  if (failed !== undefined || unanalyzed) {
-    progress = "";
-  } else if (detail === undefined) {
-    progress = "読み込み中";
-  } else if (!drawn) {
-    progress = "描画中";
+  if (retry === undefined && !unanalyzed) {
+    if (detail === undefined) {
+      progress = "読み込み中";
+    } else if (!drawn) {
+      progress = "描画中";
+    }
   }
-  const unitsOfType = units.filter(({ type }) => type === selectedType);
+  const selectedType = selected?.type ?? "all";
 
   return (
     <>
-      <header>
-        <h1>Tech Blog Word Cloud</h1>
-        {analyzedAt === null ? null : (
-          <p>最終解析 {formatJapanTime(analyzedAt)}</p>
-        )}
-      </header>
+      <PageHeader
+        analyzedAt={
+          listing.status === "ready" ? listing.value.analyzedAt : null
+        }
+      />
       <main>
         <UnitTabs
           selected={selectedType}
@@ -116,7 +87,7 @@ export const ViewingPage = ({
           onSelect={(type) => {
             const first = units.find((each) => each.type === type);
             if (first !== undefined && type !== selectedType) {
-              setRequested(first);
+              choose(first);
             }
           }}
         />
@@ -127,31 +98,12 @@ export const ViewingPage = ({
           aria-labelledby={tabId(selectedType)}
         >
           <div className="controls">
-            {selected?.type === "source" || selected?.type === "year" ? (
-              <UnitSelect
-                name={selected.type === "source" ? "媒体" : "年"}
-                units={unitsOfType}
-                selected={selected}
-                onSelect={setRequested}
-              />
-            ) : null}
-            {selected?.type === "article" ? (
-              <ArticleCombobox
-                units={unitsOfType}
-                selected={selected}
-                onSelect={setRequested}
-              />
-            ) : null}
+            <UnitPicker units={units} selected={selected} onSelect={choose} />
             <WordCountField
               disabled={selected === undefined}
               value={count.typed}
-              invalid={parseWordCount(count.typed) === undefined}
-              onChange={(typed) => {
-                setCount((previous) => ({
-                  typed,
-                  drawn: parseWordCount(typed) ?? previous.drawn,
-                }));
-              }}
+              invalid={count.invalid}
+              onChange={count.type}
             />
             <button
               type="button"
@@ -159,7 +111,7 @@ export const ViewingPage = ({
               disabled={!drawn}
               onClick={() => {
                 if (canvas.current !== null && selected !== undefined) {
-                  savePng(canvas.current, pngName(selected, count.drawn));
+                  savePng(canvas.current, pngName(selected, count.valid));
                 }
               }}
             >
@@ -170,10 +122,10 @@ export const ViewingPage = ({
             {progress}
           </p>
           {unanalyzed ? <p className="notice">まだ解析されていません</p> : null}
-          {failed === undefined ? null : (
+          {retry === undefined ? null : (
             <div className="notice">
               <p role="alert">読み込めませんでした</p>
-              <button type="button" className="reload" onClick={failed}>
+              <button type="button" className="reload" onClick={retry}>
                 再読み込み
               </button>
             </div>
