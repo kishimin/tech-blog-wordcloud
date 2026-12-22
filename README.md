@@ -30,7 +30,8 @@ Fetch the owner's Qiita and Zenn articles, count their words with Sudachi, and s
 The repository holds the analysis (`analysis/`, Python) and the Worker and screens (`web/`, TypeScript).
 The development foundation (the checks that every pull request has to pass) and the Worker's D1 schema and APIs exist so far:
 `web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token) and the public API (`/api/public`).
-The admin API, the screens and the analysis workflow come in later issues.
+`.github/workflows/analyze.yml` asks the Worker for work every five minutes and runs the analysis when there is some.
+The admin API and the screens come in later issues.
 The requirements are in `docs/requirements.md` and the design is in `docs/design.md` (section 7 describes the checks).
 
 Every pull request runs `.github/workflows/ci-pull-request.yml`, whose jobs are the required checks of `main`.
@@ -78,7 +79,8 @@ web/                 TypeScript (Bun workspace)
   worker/            Hono Worker. src (app, OIDC check, runs, results, public API) and tests (small and medium, Miniflare D1)
   migrations/        D1 migrations (SQL), applied in file name order
 acceptance/          acceptance tests; approved ones are never edited
-.github/workflows/   ci-pull-request.yml and mutation-weekly.yml
+.github/workflows/   ci-pull-request.yml, analyze.yml and mutation-weekly.yml
+.github/scripts/     shell sourced by analyze.yml (the requests to the Worker)
 ```
 
 <p align="right">(<a href="#top">back to top</a>)</p>
@@ -125,6 +127,11 @@ Each command works on its own, so you can run any one of them alone.
 The analysis itself is the command `python -m tech_blog_wordcloud analyze --run-id <runId> --worker-url <Worker URL>`.
 It is started by the analysis workflow, because it needs the OIDC variables (`ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`) that Actions gives to a job, so it is not listed under Available Commands.
 It exits with 0 on success, with 1 when the settings cannot be had, the user dictionary cannot be built, every medium fails or the results are not accepted, and with 2 on a bug of the program, which is reported by its type and place only.
+`.github/workflows/analyze.yml` starts every five minutes and by hand (`workflow_dispatch`), and first asks the Worker whether there is a request (`claim`).
+Without one it ends within seconds and installs nothing; with one it runs `uv sync --locked`, the analysis, and then reports `success` or `failure` (`finish`), and the job fails when the analysis, the claim or the report fails.
+It reads no secret: each request to the Worker carries a new GitHub OIDC token.
+The Worker is not published yet, so every claim fails until it is.
+Keep the workflow off until then with `gh workflow disable analyze.yml`, and start it after the Worker is published with `gh workflow enable analyze.yml`.
 A pull request that changes `acceptance/` is judged by the `acceptance-lock` job: adding files is fine, and editing a file needs the `atdd-unlock-approved` label.
 
 <p align="right">(<a href="#top">back to top</a>)</p>

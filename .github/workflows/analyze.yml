@@ -1,0 +1,100 @@
+name: analyze
+
+# Asks the Worker whether there is anything to analyze and, only if there is,
+# analyzes it (docs/design.md 4.5). The Worker never calls GitHub.
+#
+# The Worker is not live yet and `claim` fails until it is, so keep this workflow
+# disabled (`gh workflow disable analyze.yml`) until it is published (design 4.5).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, and a run in progress is never cancelled: that would leave its
+# requests `in_progress` until the Worker gives up on them.
+concurrency:
+  group: analyze
+  cancel-in-progress: false
+
+env:
+  # Not a secret, and not a `vars` entry, which would be one more setting to keep.
+  WORKER_URL: https://tech-blog-wordcloud.kishimin.workers.dev
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    # The analysis may take 10 minutes (NFR-6); the rest is for the preparation and the
+    # report, so that this ends before the 30 minutes after which the Worker gives up.
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.4
+          enable-cache: false
+      # Before anything is installed: most runs have nothing to do.
+      - id: claim
+        name: Ask the Worker for a request
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          source .github/scripts/worker-request.sh
+          request_worker /api/internal/analysis-runs/claim \
+            "$(jq --null-input --arg url "$RUN_URL" '{githubRunUrl: $url}')" \
+            "$RUNNER_TEMP/claim.json"
+          case "$WORKER_STATUS" in
+            204)
+              echo "There is nothing to analyze."
+              ;;
+            200)
+              # Only a number is let through: the run id is used in a path below.
+              run_id=$(jq --exit-status --raw-output \
+                '.runId | select(type == "number" and . > 0 and . == floor) | tostring' \
+                "$RUNNER_TEMP/claim.json" 2>/dev/null) || {
+                echo "::error::The claim did not name a run"
+                exit 1
+              }
+              echo "run-id=${run_id}" >> "$GITHUB_OUTPUT"
+              echo "Claimed run ${run_id}"
+              ;;
+            *)
+              echo "::error::The claim was answered with ${WORKER_STATUS}"
+              exit 1
+              ;;
+          esac
+      - name: Install the locked dependencies
+        if: steps.claim.outputs.run-id != ''
+        timeout-minutes: 5
+        run: uv sync --locked --project analysis
+      - name: Analyze
+        if: steps.claim.outputs.run-id != ''
+        timeout-minutes: 15
+        env:
+          RUN_ID: ${{ steps.claim.outputs.run-id }}
+        run: >-
+          uv run --no-sync --project analysis
+          python -m tech_blog_wordcloud analyze
+          --run-id "$RUN_ID" --worker-url "$WORKER_URL"
+      # After a failure and after a step that ran out of time, too. When it reports a
+      # failure the job has failed already; when it cannot report, it fails the job.
+      - name: Report the result to the Worker
+        if: always() && steps.claim.outputs.run-id != ''
+        env:
+          RUN_ID: ${{ steps.claim.outputs.run-id }}
+          RESULT: ${{ job.status == 'success' && 'success' || 'failure' }}
+        run: |
+          source .github/scripts/worker-request.sh
+          request_worker "/api/internal/analysis-runs/${RUN_ID}/finish" \
+            "$(jq --null-input --arg status "$RESULT" '{status: $status}')" \
+            "$RUNNER_TEMP/finish.json"
+          if [ "$WORKER_STATUS" != 204 ]; then
+            echo "::error::The report was answered with ${WORKER_STATUS}"
+            exit 1
+          fi

@@ -249,6 +249,22 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 - `concurrency` を 1 つのグループにし、`cancel-in-progress: false` とする。実行中の解析を取り消さない。
 - GitHub の `schedule` は混雑すると数分遅れる。そのため依頼から反映までの目標は 20 分とする（FR-29）。
 
+ワークフローの決まりは次のとおりである。
+
+- `claim` の前に行うのは、リポジトリの取得とツールの用意だけである。依存の導入（`uv sync --locked`）は、依頼を受け取った後に行う。
+- `claim` には、その実行の URL を `githubRunUrl` として送る。応答の `runId` を、解析のコマンド（4.6）と `finish` に渡す。
+- `claim` が 200・204 以外を返したとき、または通信に失敗したときは、ジョブを失敗にする。依頼を受け取っていないので `finish` は送らない。
+- 依頼を受け取った後のステップがすべて成功したら `success` を、1 つでも 0 以外で終わるか時間切れになったら `failure` を `finish` に送る。
+  `failure` を送ったときと、`finish` の送信に失敗したときは、ジョブも失敗にする。残った `in_progress` は、上の 30 分で打ち切られる。
+- 依存の導入のステップは 5 分、解析のステップは 15 分、`claim` の前の準備から `finish` までを含むジョブ全体は 25 分で打ち切る。解析は 10 分以内（NFR-6）なので、
+  残りの 10 分で準備と `finish` を済ませ、Worker の 30 分より先に終わらせる。
+- `claim` と `finish` の要求も、4.6 の解析のコマンドと同じ規則で送る（要求ごとの OIDC トークン、60 秒、再試行しない、転送をたどらない、トークンをログに出さない）。
+- Worker の URL（8 章）は、`analyze.yml` の `env:` に直接書く。秘密ではなく、`vars` にするとダッシュボードの設定が増えるためである。
+- ワークフロー全体のログにも 4.6 の規則を当てる。出すのは件数・媒体名・失敗の理由と要求先の URL だけで、記事の本文・タイトル・語、応答の本文、
+  トークンは出さない。
+- Worker を公開するまで `claim` は必ず失敗するので、`main` に入れた直後に `gh workflow disable analyze.yml` で止め、公開（8 章）の後に
+  `gh workflow enable analyze.yml` で動かし始める。失敗を成功として扱うと、公開した後の障害に気づけない（2026-12-21 オーナー承認、#6）。
+
 ### 4.6 解析のコマンド
 
 `analyze.yml` は、渡された依頼の解析を次のコマンドで行う。
@@ -320,6 +336,12 @@ async def analyze(
 | `ci-pull-request.yml` | `pull_request`（path filter なし） | 下表の検査をすべて行う。必須チェックはこのワークフローのジョブだけ（ADR-0042） |
 | `analyze.yml` | 5 分ごと・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
 | `mutation-weekly.yml` | 毎週月曜 4:00 JST・手動 | Stryker と mutmut の全体実行。80% 未満なら Issue を立てる |
+
+`ci-pull-request.yml` の `pull_request` は、`types` に `opened`・`synchronize`・`reopened`・`labeled`・`unlabeled` を含み、
+`branches` と `branches-ignore` で絞らない。前の 3 つは、PR を開いたとき、コミットを足したとき、開き直したときに検査するためである。
+後の 2 つは、`acceptance-lock` が `atdd-unlock-approved` ラベルの有無で判定を変えるためである。`labeled` が無いと、ラベルを付けても
+検査がやり直されず、`unlabeled` が無いと、ラベルを外した後も、付いていたときの成功が残る。`branches` で絞ると、対象外のブランチへの PR が
+検査されない。
 
 全体のスコアは、ツールごとに、検出したミュータント（Stryker は killed と timeout、mutmut は killed と timeout）の数を、
 検出したものと生き残ったもの（survived と no coverage）の合計で割った値とする。範囲は、Python は `analysis/src` のすべて、
@@ -417,11 +439,11 @@ Workers Builds が自動で作るビルド用のトークンに D1 の編集権�
 | 事項 | 扱い |
 | --- | --- |
 | 両方のアカウントが未設定、または取得がすべて失敗したときの扱い（3.3・4.1） | 要件に無いため、どちらも前回の結果を残す側に倒した（両方未設定は成功、すべて失敗は失敗として終える）。変えるときはオーナーの指示で要件ごと直す |
-| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 閲覧画面の Issue（#7）と解析ワークフローの Issue（#6）の PR で実測を記録する |
-| `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#6 と #9 で本番で測り、超えるなら登録を分ける |
+| 300 語の描き直しの時間（NFR-5）と、解析全体の時間（NFR-6） | 描き直しは閲覧画面の Issue（#7）の PR で実測を記録する。解析全体は公開前には測れないので、#10 の手順 5 の後に測る（2026-12-21 オーナー承認） |
+| `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#10 の手順 5 の後に本番で測り、超えるなら登録を分ける |
 | Access の宛先がパスの配下まで含むか | 管理サイトの Issue（#8）で、デプロイ後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | デプロイの Issue で確かめる（8.1） |
-| GitHub の `schedule` の遅れ | 解析ワークフローの Issue で実測し、20 分の目標に収まらなければ Issue を立てる |
+| GitHub の `schedule` の遅れ | #10 の手順 5 の後に実測し、20 分の目標に収まらなければ Issue を立てる |
 
 ## 10. 要件との対応
 
