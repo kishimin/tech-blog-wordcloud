@@ -308,6 +308,8 @@ async def analyze(
 - 文字の大きさは、頻度を最小から最大の間で 0〜1 にし、平方根をとって 14px〜120px に割り当てる。
   描く語の頻度がすべて同じとき（1 語だけのときを含む）は 0〜1 にできないので、語数 `n` から全語を同じ大きさ
   `min(120, max(14, sqrt(1280 × 720 / (8n))))` px にする。1 語なら 120px、300 語なら約 20px になる。
+- 決めた大きさでは画像に収まらない語（長い語、置く場所の残っていない語）は、収まるまで大きさを 3/4 ずつ縮めて描く。
+  語を黙って省くと、表にある語が画像に無いことになるためである。
 - 色は colormap `cool`。順位 `r`（0 始まり）、語数 `n` に対し `t = r / max(n - 1, 1)`、色は `rgb(255t, 255(1 - t), 255)`。
   画面の基調色（サクラピンク）とは別に、語の色はこの規則で決める。
 - 背景は `#0b1020`（濃紺）。`cool` の色はどれも明るく、白い背景では水色が読みにくいためである。
@@ -410,7 +412,7 @@ Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブ�
   - ビルドコマンド: `bun install --frozen-lockfile && bun run build`
   - デプロイコマンド: `bunx wrangler d1 migrations apply DB --remote && bunx wrangler deploy`
   - 対象ブランチ: `main` だけ（PR のブランチはデプロイしない）
-- `wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
+- `wrangler.jsonc` は、デプロイの Issue（#9）で作る。Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`）、D1（3.1）、`ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。
   Worker の secret は使わない。
 
 Cloudflare 側は次のとおり作成済みである（2026-12-17）。
