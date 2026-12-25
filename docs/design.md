@@ -416,6 +416,8 @@ Worker のテストで、操作に対して送る要求と表示は、管理用 
 
 Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブの Vitest で動かす（ADR-0069 に従い、ファイル名を列挙する）。
 画面の Acceptance Test も `acceptance/` に置き、`web/playwright.config.ts` の `testMatch` にファイル名を列挙して動かす。
+デプロイの設定は、動かして分かる振る舞いだけを Acceptance Test で確かめ、`wrangler.jsonc` などに書いた値は `web/worker/tests/` の
+通常のテストで確かめる。設定の値は後で正当に変わることがあり、Acceptance Test に固定すると直せなくなるためである（2026-12-25 オーナー承認、#9）。
 
 ## 8. デプロイ
 
