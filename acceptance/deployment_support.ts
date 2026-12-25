@@ -21,9 +21,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { parseConfigFileTextToJson } from "typescript";
 
-export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const WEB = join(ROOT, "web");
 
 const ON_WINDOWS = process.platform === "win32";
@@ -33,12 +32,6 @@ const START_LIMIT_MS = 90_000;
 const REQUEST_LIMIT_MS = 15_000;
 const STOP_LIMIT_MS = 5_000;
 const MAX_REDIRECTS = 10;
-
-type JsonObject = Record<string, unknown>;
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 // --- files -----------------------------------------------------------------
 
@@ -50,20 +43,8 @@ export async function readRepositoryFile(path: string): Promise<string> {
   return readFile(join(ROOT, path), "utf8");
 }
 
-/** The settings as written: wrangler's own reader would fill in what is left out. */
-export async function readWranglerConfig(): Promise<JsonObject> {
-  const path = "web/wrangler.jsonc";
-  const text = await readRepositoryFile(path);
-  const parsed = parseConfigFileTextToJson(path, text);
-  const config: unknown = parsed.config;
-  if (parsed.error !== undefined || !isObject(config)) {
-    throw new Error(`${path} is not a JSONC object`);
-  }
-  return config;
-}
-
 /** A section of docs/design.md without its subsections, such as `8` or `3.1`. */
-export async function readDesignSection(number: string): Promise<string> {
+async function readDesignSection(number: string): Promise<string> {
   const design = await readRepositoryFile("docs/design.md");
   const section = design
     .split(/^(?=#{1,6} )/m)
@@ -72,22 +53,6 @@ export async function readDesignSection(number: string): Promise<string> {
     throw new Error(`docs/design.md has no section ${number}`);
   }
   return section;
-}
-
-/** The value in the row of a two-column table of docs/design.md. */
-export async function readDesignValue(
-  section: string,
-  name: string,
-): Promise<string> {
-  const row = (await readDesignSection(section))
-    .split("\n")
-    .map((line) => line.split("|").map((cell) => cell.trim()))
-    .find((cells) => cells[1] === `\`${name}\``);
-  const value = /^`(.+)`$/.exec(row?.[2] ?? "")?.[1];
-  if (value === undefined) {
-    throw new Error(`docs/design.md ${section} gives no value of ${name}`);
-  }
-  return value;
 }
 
 /** A command that the owner gives to Workers Builds (docs/design.md 8). */
@@ -506,23 +471,4 @@ async function listWranglerTemporaries(): Promise<string[]> {
   return existsSync(parent)
     ? (await readdir(parent)).map((name) => join(parent, name))
     : [];
-}
-
-// --- Git -------------------------------------------------------------------
-
-/** Runs Git without the developer's own ignore file, and returns its exit code. */
-export function gitExitCode(args: string[]): number | null {
-  try {
-    execFileSync("git", ["-c", "core.excludesFile=", ...args], {
-      cwd: ROOT,
-      stdio: "ignore",
-    });
-    return 0;
-  } catch (error) {
-    return error instanceof Error &&
-      "status" in error &&
-      typeof error.status === "number"
-      ? error.status
-      : null;
-  }
 }

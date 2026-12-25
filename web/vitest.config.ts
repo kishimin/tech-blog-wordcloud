@@ -7,11 +7,7 @@ const installed = (name: string): string =>
 export default defineConfig({
   resolve: {
     // acceptance/ is outside this workspace, so its imports do not find node_modules.
-    alias: {
-      jose: installed("jose"),
-      miniflare: installed("miniflare"),
-      typescript: installed("typescript"),
-    },
+    alias: { jose: installed("jose"), miniflare: installed("miniflare") },
   },
   test: {
     // A size suffix (ADR-0004) is not required to be collected: a test that lacks it
