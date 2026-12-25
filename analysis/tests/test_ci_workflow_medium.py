@@ -177,6 +177,19 @@ def test_secrets_scan_ignores_inline_allowances_and_merge_commit_diffs() -> None
     assert "--diff-merges=first-parent" in line
 
 
+def test_secrets_scan_allows_nothing_but_the_access_audience() -> None:
+    """The one approved exception is the whole value that wrangler.jsonc deploys."""
+    config = tomllib.loads((ROOT / ".gitleaks.toml").read_text(encoding="utf-8"))
+    wrangler = (ROOT / "web" / "wrangler.jsonc").read_text(encoding="utf-8")
+    [audience] = re.findall(r'"ACCESS_AUD": "([0-9a-f]{64})"', wrangler)
+
+    # Compared as a whole: a disabled rule or a second exception fails here too.
+    [allowlist] = config.pop("allowlists")
+    assert config == {"extend": {"useDefault": True}}
+    assert allowlist.pop("description")
+    assert allowlist == {"regexes": [f"^{audience}$"]}
+
+
 def test_workflows_job_forbids_the_inline_zizmor_escape(tmp_path: Path) -> None:
     """A `zizmor: ignore` comment under .github fails the check; none passes."""
     line = _ci_line("workflows", "grep")
