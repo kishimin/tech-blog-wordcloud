@@ -380,8 +380,6 @@ TypeScript は `web/**/src` のすべてである。ソースの隣に置いた�
   同じ検査を黙らせる別の書き方（`# ruff: noqa`・`# ruff: disable`・`# ruff: ignore`、`# type: ignore`、`# pyright: strict` 以外の
   `# pyright:` の設定）にも、同じ形の理由を求める。理由の無い抑制の抜け道になるためである。
 - 検査をその場で外す `gitleaks:allow` は無視し、`.github` の中の `zizmor: ignore` は書けば失敗にする。
-- Acceptance Test はジョブを使い捨ての複製の中で再現し、パッケージのレジストリへ接続しない。Bun はキャッシュのフォルダ名に
-  レジストリのホスト名を入れるため、`python` ジョブは AT の前に、導入済みのキャッシュへ別名を付ける。
 - Stryker の PR 実行は、merge base から変更した `web/**/src` のファイルだけを `--mutate` に渡す。対象が無ければ成功とする。
   `--mutate` は設定ファイルの除外ごと置き換えるので、テストは渡す前に除く。
 - mutmut の PR 実行は、merge base から変更した `analysis/src` のファイルのミューテーションスコアが 80% 未満なら失敗とし、

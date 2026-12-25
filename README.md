@@ -144,27 +144,18 @@ Run them from the repository root. Each exits with code 0 on a tree without chan
 
 ```bash
 uv sync --locked --project analysis
-bun install --frozen-lockfile --cwd web
 uv run --project analysis ruff format --check --config analysis/pyproject.toml analysis acceptance
 uv run --project analysis ruff check --config analysis/pyproject.toml analysis acceptance
 uv run --project analysis pyright --project analysis
 uv run --project analysis pytest analysis/tests --cov=analysis/src --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
 uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
-uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
-bun run --cwd web e2e:install
-uv run --project analysis pytest acceptance -p no:cacheprovider || { [ "$?" -eq 5 ] && [ "${TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX:-}" = 1 ]; }
+uv run --project analysis pytest acceptance -p no:cacheprovider
 ```
-
-Exit code 5 means that nothing was collected. The acceptance test skips itself when it runs inside its own sandbox, which sets `TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX=1`, and only there does the command accept that; anywhere else an empty run fails.
-
-The acceptance test reproduces the other jobs with every package registry closed, so that nothing is downloaded.
-Bun names its cache folders after the registry host; the `bun_cache` command aliases the folders of the warm cache so that the closed registry finds them.
-Run it after `bun install`, and again after the web dependencies change.
-It creates symbolic links, which Windows allows only in Developer Mode.
 
 `typescript` job:
 
 ```bash
+bun install --frozen-lockfile --cwd web
 bun run --cwd web format:check
 bun run --cwd web lint
 bun run --cwd web typecheck

@@ -21,7 +21,6 @@ ROOT = next(
     if (parent / ".github").is_dir()
 )
 WORKFLOWS = ROOT / ".github" / "workflows"
-SANDBOX_MARKER = "TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX"
 # Steps that only prepare a job; every other command is a check README must list.
 SETUP_COMMANDS = frozenset(
     {
@@ -197,31 +196,6 @@ def test_the_zizmor_escape_check_fails_when_grep_itself_fails(tmp_path: Path) ->
     line = _ci_line("workflows", "grep")
 
     assert _bash_status(line, tmp_path, {}) != 0
-
-
-def _acceptance_line() -> str:
-    return _ci_line("python", "pytest acceptance")
-
-
-@pytest.mark.parametrize(
-    ("pytest_status", "environment", "expected"),
-    [
-        (5, {SANDBOX_MARKER: "1"}, 0),
-        (5, {SANDBOX_MARKER: ""}, 1),
-        (1, {SANDBOX_MARKER: "1"}, 1),
-        (0, {}, 0),
-    ],
-)
-def test_nothing_collected_passes_only_inside_the_sandbox(
-    tmp_path: Path, pytest_status: int, environment: dict[str, str], expected: int
-) -> None:
-    """Exit code 5 of the acceptance run is a pass only with the sandbox marker."""
-    line = _acceptance_line()
-    after_pytest = line.split(" || ", 1)[1]
-    script = f"(exit {pytest_status}) || {after_pytest}"
-    env = {SANDBOX_MARKER: "", **environment}
-
-    assert bool(_bash_status(script, tmp_path, env)) is bool(expected)
 
 
 @pytest.mark.parametrize("workflow", ["ci-pull-request.yml", "mutation-weekly.yml"])
