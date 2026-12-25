@@ -380,6 +380,8 @@ TypeScript は `web/**/src` のすべてである。ソースの隣に置いた�
   同じ検査を黙らせる別の書き方（`# ruff: noqa`・`# ruff: disable`・`# ruff: ignore`、`# type: ignore`、`# pyright: strict` 以外の
   `# pyright:` の設定）にも、同じ形の理由を求める。理由の無い抑制の抜け道になるためである。
 - 検査をその場で外す `gitleaks:allow` は無視し、`.github` の中の `zizmor: ignore` は書けば失敗にする。
+- gitleaks の既定の規則はすべて使う。例外は `.gitleaks.toml` に書いた `ACCESS_AUD` の値 1 つとの完全一致だけで（2026-12-25 オーナー承認、#9）、
+  増えたり広がったりすれば `python` ジョブのテストが失敗する。Access のアプリケーションを作り直したら、この値も直す。
 - Acceptance Test はジョブを使い捨ての複製の中で再現し、パッケージのレジストリへ接続しない。Bun はキャッシュのフォルダ名に
   レジストリのホスト名を入れるため、`python` ジョブは AT の前に、導入済みのキャッシュへ別名を付ける。
 - Stryker の PR 実行は、merge base から変更した `web/**/src` のファイルだけを `--mutate` に渡す。対象が無ければ成功とする。
