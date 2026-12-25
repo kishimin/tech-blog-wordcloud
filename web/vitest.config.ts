@@ -17,6 +17,7 @@ export default defineConfig({
       // Listed by name, because other runners own the other files there (ADR-0069).
       "../acceptance/worker-api.medium.test.ts",
       "../acceptance/admin-api.medium.test.ts",
+      "../acceptance/deployment.medium.test.ts",
     ],
     coverage: {
       provider: "v8",
