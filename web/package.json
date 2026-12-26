@@ -2,6 +2,7 @@
   "name": "tech-blog-wordcloud-web",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.3.13",
   "workspaces": [
     "app",
     "worker"
@@ -10,7 +11,7 @@
     "format:check": "biome format . ../acceptance",
     "lint": "eslint . && cd .. && web/node_modules/.bin/eslint --config web/eslint.config.mjs acceptance",
     "typecheck": "tsc --noEmit",
-    "build": "vite build --config app/vite.config.ts",
+    "build": "vite build --config app/vite.config.ts && wrangler deploy --dry-run --outdir worker/dist",
     "preview": "vite preview --config app/vite.config.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.thresholds.lines=80 --coverage.thresholds.branches=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80",
@@ -45,6 +46,7 @@
     "typescript": "6.0",
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
   }
 }

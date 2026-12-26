@@ -16,6 +16,7 @@ dist/
 reports/
 .stryker-tmp/
 *.tsbuildinfo
+.wrangler/
 
 # Files the CI jobs hand from one step to the next
 changed-web-sources.txt

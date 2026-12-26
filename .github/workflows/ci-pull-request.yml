@@ -22,44 +22,14 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.13.4
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.3.13
-      # The acceptance test reproduces the other jobs and needs their tools.
-      - uses: jaxxstorm/action-install-gh-release@b82b2052fdf822192f2119b7e289a6f63e668bc8 # v4.0.0
-        with:
-          repo: gitleaks/gitleaks
-          tag: v8.30.1
-          asset-name: gitleaks_8.30.1_linux_x64.tar.gz
-          platform-matching: disable
-          arch-matching: disable
-          digest: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-      - uses: jaxxstorm/action-install-gh-release@b82b2052fdf822192f2119b7e289a6f63e668bc8 # v4.0.0
-        with:
-          repo: rhysd/actionlint
-          tag: v1.7.12
-          asset-name: actionlint_1.7.12_linux_amd64.tar.gz
-          platform-matching: disable
-          arch-matching: disable
-          digest: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
       - run: uv sync --locked --project analysis
-      - run: bun install --frozen-lockfile --cwd web
       - run: uv run --project analysis ruff format --check --config analysis/pyproject.toml analysis acceptance
       - run: uv run --project analysis ruff check --config analysis/pyproject.toml analysis acceptance
       - run: uv run --project analysis pyright --project analysis
       # coverage.py's own gate compares one combined figure; the gate script checks lines and branches apart.
       - run: uv run --project analysis pytest analysis/tests --cov=analysis/src --cov-branch --cov-config=analysis/pyproject.toml --cov-report=json:analysis/coverage.json && uv run --project analysis python -m tech_blog_wordcloud.ci.coverage_gate analysis/coverage.json
       - run: uv run --project analysis python -m tech_blog_wordcloud.ci.suppression
-      # The acceptance test installs with a closed registry, which Bun's warm cache
-      # serves only under an alias (see the module).
-      - run: uv run --project analysis python -m tech_blog_wordcloud.ci.bun_cache
-      # The acceptance test reproduces the typescript job, which needs the browser.
-      - run: bun run --cwd web e2e:install
-      # Last, so that the tools it reproduces have already been installed and used.
-      # Exit code 5 (nothing collected) is what the test reports when this job is
-      # reproduced inside its own sandbox, which sets the marker: it skips itself there.
-      # Anywhere else, collecting nothing means the approved tests did not run.
-      - run: uv run --project analysis pytest acceptance -p no:cacheprovider || { [ "$?" -eq 5 ] && [ "${TECH_BLOG_WORDCLOUD_ACCEPTANCE_SANDBOX:-}" = 1 ]; }
+      - run: uv run --project analysis pytest acceptance -p no:cacheprovider
 
   typescript:
     runs-on: ubuntu-latest

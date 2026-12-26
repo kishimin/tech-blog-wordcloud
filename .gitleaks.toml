@@ -1,0 +1,10 @@
+# gitleaks reads this file by itself. All of its default rules stay in force.
+[extend]
+useDefault = true
+
+# The only exception, approved by the owner on issue #9. The pattern is the whole value and
+# not a path or a key name, because those would also hide a real secret put in the same place.
+# When the Access application is made again, its audience changes here and in web/wrangler.jsonc.
+[[allowlists]]
+description = "ACCESS_AUD in web/wrangler.jsonc: a public identifier, not a secret"
+regexes = ['''^6f188fb46308d295ab538e32ad868b27e5eb03e376a9a7b1d2391239c29bc499$''']

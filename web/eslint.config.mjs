@@ -10,9 +10,11 @@ export default defineConfig(
     ignores: [
       "**/node_modules/**",
       "**/coverage/**",
-      // Written by `vite build` and never committed, so there is no source to check. It is
-      // left out of biome.json, which cannot hold comments, for the same reason.
+      // Written by `vite build` and by wrangler, and never committed (.gitignore), so there
+      // is no source to check. They are left out of biome.json, which cannot hold comments,
+      // for the same reason.
       "**/dist/**",
+      "**/.wrangler/**",
       "**/reports/**",
       "**/.stryker-tmp/**",
       // Plain JavaScript is outside the TypeScript project that the type-aware rules read.

@@ -9,6 +9,7 @@
   // Installed dependencies and the output of the tools; none of it is committed.
   "ignores": [
     "**/node_modules/**",
+    "**/dist/**",
     "**/.venv/**",
     "**/mutants/**",
     "**/reports/**",
