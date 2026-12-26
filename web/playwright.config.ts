@@ -20,6 +20,7 @@ export default {
   testMatch: [
     "**/acceptance/viewing-page.large.test.ts",
     "**/acceptance/admin-site.large.test.ts",
+    "**/acceptance/redraw.large.test.ts",
   ],
   // acceptance/ is outside this workspace, so its imports are resolved by `paths`.
   tsconfig: fileURLToPath(new URL("tsconfig.json", import.meta.url)),

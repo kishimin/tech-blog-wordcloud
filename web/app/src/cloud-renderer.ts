@@ -29,18 +29,19 @@ const FONT_TO_READ = `${FONT_WEIGHT} 120px ${FONT_FAMILY}`;
 // layout would depend on what was read before.
 const MEASURED_LETTERS = "mＷ";
 
+/**
+ * Whole, because Chromium reuses a font of a close size: a fraction would be drawn with
+ * whichever was used before, and the same words would not always give the same image. Not
+ * below 1px, where rounding would give 0 and the library would leave the word out.
+ */
+const wholeSize = (size: number): number =>
+  size < 1 ? size : Math.round(size);
+
 const options = (words: readonly Word[]): WordCloudOptions => {
-  const sizes = fontSizes(words.map(([, frequency]) => frequency));
+  const sizes = fontSizes(words);
   return {
     // A new list each time, because shrinking to fit rewrites it.
-    // The first size is rounded to whole pixels: Chromium reuses a font of a close size, so
-    // a fraction would be drawn with whichever was used before, and the same words would
-    // not always give the same image. Shrinking to fit may give fractions again.
-    list: words.map(([word], rank) => [
-      word,
-      Math.round(Number(sizes[rank])),
-      rank,
-    ]),
+    list: words.map(([word], rank) => [word, Number(sizes[rank]), rank]),
     color: (_word, _weight, _size, _distance, _theta, [rank]) =>
       wordColor(rank, words.length),
     backgroundColor: BACKGROUND,
@@ -49,6 +50,8 @@ const options = (words: readonly Word[]): WordCloudOptions => {
     rotateRatio: 0,
     shuffle: false,
     shrinkToFit: true,
+    // Shrinking to fit multiplies the size by 3/4 each time.
+    weightFactor: wholeSize,
   };
 };
 

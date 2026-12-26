@@ -18,6 +18,8 @@ declare module "wordcloud" {
     rotateRatio: number;
     shuffle: boolean;
     shrinkToFit: boolean;
+    /** The size to draw in px, from the size in the list. */
+    weightFactor?: (size: number) => number;
   }
 
   export interface WordCloud {
