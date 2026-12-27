@@ -16,7 +16,7 @@ import {
 import { button, click, type } from "./support/page";
 
 const SAVED_MESSAGE =
-  "保存しました。解析を依頼しました（20 分以内に反映されます）";
+  "保存しました。解析を依頼しました（次の定期の確認で反映されます。数時間かかることがあります）";
 const TURBINE: Entry = {
   surface: "架空タービン",
   reading: "カクウタービン",
