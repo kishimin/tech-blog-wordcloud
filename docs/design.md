@@ -14,7 +14,7 @@ API は `docs/api-design.md`、画面は `docs/ui-design.md` に分ける。各 
                       │  └ /api/internal/*  Actions だけ（GitHub の OIDC）            │
                       │ D1: 設定・記事のメタデータ・集計結果・解析の依頼              │
                       └──────────────────────────────────────────▲───────────────────┘
-                                                                  │ 5分ごと: 依頼の確認
+                                                                  │ 定期: 依頼の確認
                                                                   │ 依頼があれば: 設定の取得・結果の登録
                       ┌──────────── GitHub Actions: analyze.yml ──┴──┐
                       │ 0. 依頼を確認（無ければ終わる）              │
@@ -28,7 +28,7 @@ API は `docs/api-design.md`、画面は `docs/ui-design.md` に分ける。各 
 Sudachi は Worker の中では動かさない。辞書が数十 MB あり、Worker のサイズ上限を超えるためである。
 解析は GitHub Actions で行い、ワードクラウドはブラウザが頻度から描く。Worker は設定と頻度を配るだけにする。
 
-運用に API トークンや共有の秘密を使わない（NFR-3）。Worker から GitHub を呼ばず、Actions が 5 分ごとに Worker へ依頼を取りに行く。
+運用に API トークンや共有の秘密を使わない（NFR-3）。Worker から GitHub を呼ばず、Actions が定期の起動（4.5）で Worker へ依頼を取りに行く。
 Actions から Worker への認証は GitHub の OIDC トークンで行い、デプロイは GitHub と連携した Workers Builds が行う。
 トークンを置く場所（GitHub Secrets、Worker の secret）が無いので、漏れる・失効する・入れ忘れる、が起きない。
 
@@ -247,7 +247,10 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 - 定期の解析は 1 日に 1 回だけ作る。失敗しても、その日はもう作らない（5 分ごとに失敗を繰り返さないため）。次は翌朝か「今すぐ更新」で解析する。
 - 依頼が無ければ、ワークフローは解析の手順を飛ばして数秒で終わる。公開リポジトリなので Actions の時間は無料である。
 - `concurrency` を 1 つのグループにし、`cancel-in-progress: false` とする。実行中の解析を取り消さない。
-- GitHub の `schedule` は混雑すると数分遅れる。そのため依頼から反映までの目標は 20 分とする（FR-29）。
+- GitHub の `schedule` は、5 分ごとに設定しても遅れたり飛ばされたりする。2026-12-26 からの 24 時間の実測では数時間に 1 回だった（#26）。
+  そのため反映までの時間は約束せず、画面では次の定期の確認で反映し、数時間かかることがあると伝える（FR-29）。毎朝の解析も 6:00 JST から数時間遅れることがある。
+- 急ぐときは手動で起動する: `gh workflow run analyze.yml -R kishimin/tech-blog-wordcloud`
+- ワークフローが自分を起動し直して待ち続ける案は、ランナーをほぼ一日中使うので採らない。Worker から GitHub を呼ぶ案は、トークンが要るので採らない（NFR-3）。
 
 ワークフローの決まりは次のとおりである。
 
@@ -347,7 +350,7 @@ async def analyze(
 | ワークフロー | きっかけ | 内容 |
 | --- | --- | --- |
 | `ci-pull-request.yml` | `pull_request`（path filter なし） | 下表の検査をすべて行う。必須チェックはこのワークフローのジョブだけ（ADR-0042） |
-| `analyze.yml` | 5 分ごと・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
+| `analyze.yml` | 5 分ごとの設定の `schedule`・`workflow_dispatch` | 依頼の確認と解析（4.5）。権限は `contents: read` と `id-token: write` だけ |
 | `mutation-weekly.yml` | 毎週月曜 4:00 JST・手動 | Stryker と mutmut の全体実行。80% 未満なら Issue を立てる |
 
 `ci-pull-request.yml` の `pull_request` は、`types` に `opened`・`synchronize`・`reopened`・`labeled`・`unlabeled` を含み、
@@ -479,7 +482,6 @@ GitHub にも Worker にも値を置かない（NFR-3）。マイグレーショ
 | `PUT /api/internal/results` の CPU 時間（NFR-13） | 無料枠は 1 要求 10 ms で、300 本・各 300 語の登録は超えうる。手元（Node）の実測は `parseResults` が約 152 ms で、うち並べ替えが約 97 ms（比較で配列を作らない形にする前の値）。#10 の手順 5 の後に本番で測り、超えるなら登録を分ける |
 | Access の宛先がパスの配下まで含むか | #10 の手順 5 の後に確かめる（8 章） |
 | Workers Builds のビルド用トークンの D1 権限 | 公式文書では無い。#10 の手順 4 で足し、最初のデプロイの記録で、マイグレーションが適用されたことを確かめる（8.1） |
-| GitHub の `schedule` の遅れ | #10 の手順 5 の後に実測し、20 分の目標に収まらなければ Issue を立てる |
 
 ## 10. 要件との対応
 
