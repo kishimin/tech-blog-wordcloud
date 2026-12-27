@@ -34,7 +34,7 @@ describe("before any analysis", () => {
     ).toStrictEqual([true, true, true, true]);
     expect(field().disabled).toBe(true);
     expect(button("PNG をダウンロード").disabled).toBe(true);
-    expect(screen.getByRole("banner").textContent).toBe("Tech Blog Word Cloud");
+    expect(screen.getByRole("banner").textContent).toBe("ブログモ");
     expect(api.fetchUnit).not.toHaveBeenCalled();
   });
 });

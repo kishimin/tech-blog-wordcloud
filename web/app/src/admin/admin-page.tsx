@@ -87,7 +87,7 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
   return (
     <div className="admin">
       <header>
-        <h1>Tech Blog Word Cloud — 管理</h1>
+        <h1>ブログモ — 管理</h1>
         <p>Cloudflare Access でログイン中</p>
       </header>
       <div className="body">

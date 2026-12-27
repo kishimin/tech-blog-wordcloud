@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>ブログモ</title>
+  <defs>
+    <linearGradient id="accent" x1="64" y1="0" x2="448" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f5a3c7"/>
+      <stop offset="1" stop-color="#ff3df2"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b1020"/>
+  <path d="M160 400a96 96 0 0 1-15-190.800a120 120 0 0 1 230.500-13.200a102 102 0 0 1-15.500 204z" fill="url(#accent)"/>
+  <path d="M196 236h104M160 292h192M196 348h80" fill="none" stroke="#0b1020" stroke-width="30" stroke-linecap="round"/>
+</svg>

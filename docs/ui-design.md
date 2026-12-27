@@ -15,11 +15,16 @@
 | `3:2` | Components | Button、Tab、NavItem、StatusBadge、TextField、Chip、Checkbox、Stat |
 | `4:2` | 閲覧画面 / Desktop | 2 章の閲覧画面（1440 幅） |
 | `5:19` | 管理サイト / Desktop | 3 章の管理サイト（1440 幅） |
+| `12:90` | アイコン | アプリのアイコン（512×512） |
 
 - 変数: コレクション `Cool / Color`（下表のトークン）と `Cool / Dimension`（`space/4`〜`space/32`、`radius/sm`・`radius/md`・`radius/pill`）
 - 文字スタイル: `Heading/XL`、`Heading/M`、`Body/M`、`Body/M Strong`、`Label/S`、`Label/S Medium`（Noto Sans JP）
 - 実装では、Figma の変数名と同じ名前の CSS カスタムプロパティを使う（例: `--accent-sakura`、`--space-16`）
 - サクラピンクからマゼンタへのグラデーションは、Figma では変数に結び付けられないため値で置いている（`accent-sakura` → `accent-magenta`）
+
+アプリの名前は「ブログモ」（ブログ + 雲）である（2026-12-28 オーナー決定、#30）。
+アイコンは、雲の中に文章の行が並ぶ形で、`web/app/public/favicon.svg` に置く。iOS のホーム画面用の `apple-touch-icon.png`
+（180×180、透過なし）はこの SVG から書き出したものなので、アイコンを変えるときは両方を作り直す。
 
 ## 1. 見た目の方針
 
@@ -47,7 +52,7 @@
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
-│ Tech Blog Word Cloud             最終解析 2026/12/17 06:03 │
+│ ブログモ                         最終解析 2026/12/17 06:03 │
 ├────────────────────────────────────────────────────────────┤
 │ [全記事] [媒体] [年] [記事]        ← 単位の種類（タブ）    │
 │ 媒体: (Qiita ▼)  / 記事: [題名で検索…        ] ▼         │
