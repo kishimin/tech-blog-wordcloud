@@ -180,6 +180,17 @@ def test_each_unit_shows_the_spelling_its_own_articles_use_most() -> None:
     assert _unit(units, "all", "all").total_tokens == 3
 
 
+def test_words_that_look_the_same_stay_two_words_in_the_statistics() -> None:
+    """The statistics count normalized forms, whatever the unit shows."""
+    article = _counted("qiita", "a", {}).article
+    words = {Word("居る", "いる"): 2, Word("要る", "いる"): 1}
+
+    unit = _unit(aggregate([_spelled(article, words)]), "all", "all")
+
+    assert unit.words == (("いる", 3),)
+    assert (unit.total_tokens, unit.distinct_tokens) == (3, 2)
+
+
 def test_equally_frequent_words_are_ordered_by_the_spelling_that_is_shown() -> None:
     """The normalized forms would put them the other way round."""
     article = _counted("qiita", "a", {}).article

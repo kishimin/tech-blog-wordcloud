@@ -115,6 +115,11 @@ def test_the_rules_of_the_settings_apply(plain: Tokenizer) -> None:
             [("出来る", "できる"), ("出来る", "出来る")],
             id="two-spellings",
         ),
+        pytest.param(
+            "感じた。感じる。",
+            [("感じる", "感じる"), ("感じる", "感じる")],
+            id="zuru-is-the-old-form-of-jiru",
+        ),
         pytest.param("Playwright", [("playwright", "Playwright")], id="case"),
         pytest.param("Web", [("ウェブ", "Web")], id="case-and-another-script"),
         pytest.param("The", [("ザ", "The")], id="a-form-in-upper-case"),

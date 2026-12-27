@@ -47,27 +47,32 @@ def test_equal_spellings_without_the_normalized_form_go_by_code_point() -> None:
     assert add_up(words) == {"TypeScript": 2}
 
 
-# --- words that would look the same
+# --- words that look the same
 
 
-def test_a_spelling_that_is_the_form_of_another_word_is_not_used() -> None:
-    """Also when the other word is the rarer one, or is shown differently itself."""
-    assert add_up({Word(DO, "する"): 5, Word("する", "する"): 1}) == {DO: 5, "する": 1}
-    assert add_up({Word(DO, "する"): 5, Word("する", "スル"): 1}) == {DO: 5, "スル": 1}
-
-
-def test_of_two_words_with_one_spelling_the_more_frequent_one_gets_it() -> None:
-    """The other falls back on its normalized form, and nothing is added up."""
+def test_words_that_look_the_same_are_shown_once_with_their_frequencies_together() -> (
+    None
+):
+    """A reader cannot tell 居る from 要る when both are written いる."""
     words = {Word("要る", "いる"): 1, Word("居る", "いる"): 2}
 
-    assert add_up(words) == {"いる": 2, "要る": 1}
+    assert add_up(words) == {"いる": 3}
 
 
-def test_of_two_equally_frequent_words_the_first_by_code_point_gets_it() -> None:
-    """居 comes before 要."""
-    words = {Word("要る", "いる"): 2, Word("居る", "いる"): 2}
+def test_a_word_joins_the_one_whose_normalized_form_is_its_spelling() -> None:
+    """The rare word does not push the frequent one back to a form nobody wrote."""
+    assert add_up({Word(DO, "する"): 5, Word("する", "する"): 1}) == {"する": 6}
 
-    assert add_up(words) == {"いる": 2, "要る": 2}
+
+def test_a_spelling_that_did_not_win_does_not_join_words() -> None:
+    """Only what is shown counts: 居る stands for its いる here."""
+    words = {
+        Word("居る", "居る"): 2,
+        Word("居る", "いる"): 1,
+        Word("要る", "いる"): 1,
+    }
+
+    assert add_up(words) == {"居る": 3, "いる": 1}
 
 
 def test_the_order_of_the_words_changes_nothing() -> None:
@@ -81,4 +86,4 @@ def test_the_order_of_the_words_changes_nothing() -> None:
 
     results = [add_up(dict(order)) for order in permutations(words.items())]
 
-    assert results == [{"いる": 2, "要る": 2, CAN: 2}] * len(results)
+    assert results == [{"いる": 4, CAN: 2}] * len(results)
