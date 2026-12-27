@@ -1,36 +1,55 @@
 """Count the words of a text (docs/design.md 4.3)."""
 
+import unicodedata
 from collections import Counter
 
 from sudachipy.sudachipy import Morpheme, SplitMode, Tokenizer
 
 from tech_blog_wordcloud.line_split import split_line
-from tech_blog_wordcloud.word_rules import WordRules
+from tech_blog_wordcloud.spelling import Word
+from tech_blog_wordcloud.word_rules import WordRules, has_the_shape_of_a_word
 
 # The id of the first user dictionary among the dictionaries Sudachi has loaded.
 _USER_DICTIONARY_ID = 1
 
 
-def count_words(tokenizer: Tokenizer, text: str, rules: WordRules) -> Counter[str]:
-    """Return how often each word appears, line by line, under its normalized form."""
-    counts: Counter[str] = Counter()
+def count_words(tokenizer: Tokenizer, text: str, rules: WordRules) -> Counter[Word]:
+    """Return how often each word appears in each of its spellings, line by line."""
+    counts: Counter[Word] = Counter()
     for line in text.splitlines():
         if not line:
             continue
         for piece in split_line(line):
             for morpheme in tokenizer.tokenize(piece, SplitMode.C):
-                form = _form_of(morpheme)
-                if rules.accepts(morpheme.part_of_speech()[0], form):
-                    counts[form] += 1
+                word = _word_of(morpheme)
+                pos = morpheme.part_of_speech()[0]
+                # The pages show the spelling, so the owner excludes a word by it too.
+                if rules.accepts(pos, word.form) and not rules.excludes(word.spelling):
+                    counts[word] += 1
     return counts
 
 
-def _form_of(morpheme: Morpheme) -> str:
-    """Return the form that is counted.
+def _word_of(morpheme: Morpheme) -> Word:
+    """Return the form that is counted and the spelling of the article.
 
     A word of the user dictionary carries the registered form in its user data, since
-    the normalized form column could not hold a comma.
+    the normalized form column could not hold a comma. It is shown as registered.
     """
     if morpheme.dictionary_id() == _USER_DICTIONARY_ID:
-        return morpheme.user_data()
-    return morpheme.normalized_form()
+        registered = morpheme.user_data()
+        return Word(registered, registered)
+    form = morpheme.normalized_form()
+    spelling = _spelling_of(morpheme)
+    # ‰ is counted as パーミル. The sign alone would not be a word, so it is not shown.
+    return Word(form, spelling if has_the_shape_of_a_word(spelling) else form)
+
+
+def _spelling_of(morpheme: Morpheme) -> str:
+    """Return how the article writes a morpheme, without its inflection.
+
+    Sudachi changes the case of letters in the dictionary form (The to THE), so a
+    word that differs from it in nothing else is taken as it was written.
+    """
+    surface = unicodedata.normalize("NFKC", morpheme.surface())
+    uninflected = unicodedata.normalize("NFKC", morpheme.dictionary_form())
+    return surface if surface.casefold() == uninflected.casefold() else uninflected

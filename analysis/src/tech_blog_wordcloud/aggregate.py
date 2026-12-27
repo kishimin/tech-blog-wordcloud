@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta, timezone
 
 from tech_blog_wordcloud.article_model import Article
+from tech_blog_wordcloud.spelling import Word, add_up
 
 # A unit shows this many words, but its statistics count all of them.
 MOST_WORDS = 300
@@ -17,10 +18,10 @@ _SOURCE_NAMES = {"qiita": "Qiita", "zenn": "Zenn"}
 
 @dataclass(frozen=True)
 class CountedArticle:
-    """An article and how often each of its words appears."""
+    """An article and how often each of its words appears in each spelling."""
 
     article: Article
-    words: Mapping[str, int]
+    words: Mapping[Word, int]
 
 
 @dataclass(frozen=True)
@@ -72,9 +73,10 @@ def _year_of(item: CountedArticle) -> int:
 
 def _unit(kind: str, key: str, label: str, members: Iterable[CountedArticle]) -> Unit:
     members = list(members)
-    frequencies: Counter[str] = Counter()
+    counts: Counter[Word] = Counter()
     for item in members:
-        frequencies.update(item.words)
+        counts.update(item.words)
+    frequencies = add_up(counts)
     # The frequency first and, among equal ones, the code points of the word, which
     # is how Python compares strings.
     ranked = sorted(frequencies.items(), key=lambda pair: (-pair[1], pair[0]))
