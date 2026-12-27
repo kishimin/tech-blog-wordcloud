@@ -8,10 +8,8 @@ import type { Entry } from "./admin_site_api";
 
 export const expect = baseExpect.configure({ timeout: 15_000 });
 
-export const SAVED_MESSAGE =
-  "保存しました。解析を依頼しました（20 分以内に反映されます）";
-export const REQUESTED_MESSAGE =
-  "解析を依頼しました（20 分以内に反映されます）";
+export const SAVED_MESSAGE = "保存しました。解析を依頼しました";
+export const REQUESTED_MESSAGE = "解析を依頼しました";
 
 const POS_NAMES = { proper: "固有名詞", common: "普通名詞" };
 

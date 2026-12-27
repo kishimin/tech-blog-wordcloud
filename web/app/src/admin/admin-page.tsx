@@ -11,7 +11,8 @@ import { useChanges } from "./use-changes";
 import { useSource } from "./use-source";
 import { WordsSection } from "./words-section";
 
-const SOON = "解析を依頼しました（20 分以内に反映されます）";
+const SOON =
+  "解析を依頼しました（次の定期の確認で反映されます。数時間かかることがあります）";
 const SAVED = {
   done: `保存しました。${SOON}`,
   failed: "保存できませんでした。",
