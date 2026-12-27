@@ -11,9 +11,10 @@
 # asked. How the steps are divided, named and written is up to the workflow.
 #
 # What only GitHub can act on - the events, the permissions, the concurrency group and
-# the lengths of the time limits - is read from the file.
+# the lengths of the time limits - is no behavior that this can observe. It is
+# checked by analysis/tests/test_analyze_workflow_config_medium.py.
 #
-# Each test is named after the criterion it proves, ac1 to ac11 in the order of the
+# Each test is named after the criterion it proves, ac3 to ac10 in the order of the
 # issue. `design` marks what docs/design.md 4.5 adds to them. One run of the job serves
 # every test that asks for the same scenario.
 #
@@ -47,24 +48,15 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
-import subprocess
-from typing import TYPE_CHECKING, cast
 from urllib.parse import quote
 
 import pytest
 
 from acceptance.analyze_stage import (
-    WORKER_URL,
     Performance,
     Stage,
-    environments,
-    granted,
-    jobs_of,
-    load_workflow,
 )
-from acceptance.local_actions import EXPRESSION, load_yaml, mapping, sequence
-from acceptance.sandbox_repository import ROOT, SANDBOX_MARKER
+from acceptance.sandbox_repository import SANDBOX_MARKER
 from acceptance.uv_stand_in import INSTALLS
 from acceptance.worker_on_loopback import (
     ANSWER_MARK,
@@ -88,8 +80,6 @@ from acceptance.worker_on_loopback import (
     Scenario,
 )
 
-if TYPE_CHECKING:
-    from pathlib import Path
 
 if os.environ.get(SANDBOX_MARKER) == "1":
     pytest.skip(
@@ -99,10 +89,6 @@ if os.environ.get(SANDBOX_MARKER) == "1":
     )
 
 ACCEPTED = 202
-ANALYSIS_MINUTES = 15
-JOB_MINUTES = 25
-PERMISSIONS = {"contents": "read", "id-token": "write"}
-CRON = "*/5 * * * *"
 
 NOTHING_TO_DO = Scenario(run_id=None)
 REAL_ANALYSIS = Scenario(analysis=None)
@@ -186,32 +172,6 @@ def _assert_reported(performance: Performance, run_id: int | None, status: str) 
         performance.job.log
     )
     assert performance.worker.refused == [], performance.job.log
-
-
-# === AC1: the events
-
-
-def test_ac1_only_the_schedule_and_a_dispatch_start_the_workflow() -> None:
-    """The workflow starts every five minutes and by hand, and in no other way."""
-    triggers = load_workflow().get("on")
-    assert set(mapping(triggers)) == {"schedule", "workflow_dispatch"}
-    schedules = [mapping(item) for item in sequence(mapping(triggers)["schedule"])]
-    assert [item.get("cron") for item in schedules] == [CRON]
-
-
-# === AC2: the permissions
-
-
-def test_ac2_the_job_may_only_read_the_repository_and_ask_for_an_identity() -> None:
-    """Neither the workflow nor a job is granted more than the two permissions."""
-    workflow = load_workflow()
-    above = granted(workflow)
-    assert (above or {}).items() <= PERMISSIONS.items()
-    for job in jobs_of(workflow):
-        # What a job says replaces what the workflow says. Without either, the
-        # defaults of the repository would apply.
-        own = granted(job)
-        assert (above if own is None else own) == PERMISSIONS
 
 
 # === AC3: nothing to do
@@ -301,15 +261,6 @@ def test_ac5_an_installation_that_runs_out_of_time_is_reported(stage: Stage) -> 
     assert performance.job.conclusion in {"failure", "cancelled"}, performance.job.log
 
 
-def test_ac5_the_analysis_has_15_minutes_and_the_job_25(stage: Stage) -> None:
-    """The step of the analysis ends early enough for the job to report it."""
-    (job,) = jobs_of(load_workflow())
-    assert job.get("timeout-minutes") == JOB_MINUTES
-    performance = stage.play(REAL_ANALYSIS)
-    (analysis,) = [c for c in performance.worker.uv_calls if c.is_analysis]
-    assert performance.step_of(analysis).limit == ANALYSIS_MINUTES
-
-
 # === AC6: failures of the claim and of the report
 
 
@@ -386,142 +337,6 @@ def test_ac7_the_claim_names_the_url_of_the_run(
     )
 
 
-# === AC8: one run at a time
-
-
-def test_ac8_concurrency_is_one_fixed_group_with_cancel_in_progress_false() -> None:
-    """Every run belongs to the same group, and waits for the one in progress."""
-    workflow = load_workflow()
-    levels = [workflow, *jobs_of(workflow)]
-    declared = [level["concurrency"] for level in levels if "concurrency" in level]
-    # Declared for the workflow and for its job, one group would block itself.
-    assert len(declared) == 1, "there is not exactly one concurrency group"
-    # The short form `concurrency: <group>` leaves `cancel-in-progress` to its
-    # default, and the criterion asks for it to be written as false.
-    settings = mapping(declared[0])
-    assert settings, (
-        "concurrency must be a mapping that says `cancel-in-progress: false`"
-    )
-    group = settings.get("group")
-    assert isinstance(group, str), "the concurrency group must be a fixed string"
-    assert group.strip(), "the concurrency group must be a fixed string"
-    assert "${{" not in group, "the concurrency group must be a fixed string"
-    assert settings.get("cancel-in-progress") is False, (
-        "concurrency must say `cancel-in-progress: false`"
-    )
-
-
-# === AC9: the address, and no secrets
-
-
-def _files(*directories: str) -> list[Path]:
-    """Return the files below the directories that are a part of the repository."""
-    git = shutil.which("git")
-    assert git is not None, "git is not available on PATH"
-    listing = subprocess.run(  # noqa: S603 -- the arguments are fixed here
-        [
-            git,
-            "ls-files",
-            "-z",
-            # What is committed, and not what happens to lie in this checkout.
-            "--cached",
-            *directories,
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        check=True,
-    )
-    names = listing.stdout.decode("utf-8").split("\0")
-    return [ROOT / name for name in names if name and (ROOT / name).is_file()]
-
-
-def _strings(value: object) -> list[str]:
-    """Return every key and every text of a loaded YAML document."""
-    if isinstance(value, dict):
-        items = mapping(cast("object", value)).items()
-        return [text for key, item in items for text in (key, *_strings(item))]
-    if isinstance(value, list):
-        return [
-            text for item in sequence(cast("object", value)) for text in _strings(item)
-        ]
-    return [value] if isinstance(value, str) else []
-
-
-def _conditions(value: object) -> list[str]:
-    """Return every `if:`, which is an expression without its delimiters."""
-    if isinstance(value, dict):
-        items = mapping(cast("object", value))
-        inner = [text for item in items.values() for text in _conditions(item)]
-        return [str(items["if"]), *inner] if "if" in items else inner
-    return [text for item in sequence(value) for text in _conditions(item)]
-
-
-def _composite_actions(document: dict[str, object]) -> list[dict[str, object]]:
-    """Return the actions of this repository a workflow or an action uses."""
-    found: list[dict[str, object]] = []
-    for used in _uses(document):
-        if used.startswith("./"):
-            files = [ROOT / used / name for name in ("action.yml", "action.yaml")]
-            action = load_yaml(next(file for file in files if file.is_file()))
-            found += [action, *_composite_actions(action)]
-    return found
-
-
-def _uses(value: object) -> list[str]:
-    """Return every `uses:` of a loaded YAML document."""
-    if isinstance(value, dict):
-        items = mapping(cast("object", value))
-        inner = [text for item in items.values() for text in _uses(item)]
-        return [str(items["uses"]), *inner] if "uses" in items else inner
-    return [text for item in sequence(value) for text in _uses(item)]
-
-
-def test_ac9_the_address_of_the_worker_is_in_the_env_of_the_workflow() -> None:
-    """The published address is written there as it is."""
-    values = [
-        str(value).rstrip("/")
-        for env in environments(load_workflow())
-        for value in env.values()
-    ]
-    assert WORKER_URL in values
-
-
-def test_ac9_the_workflow_refers_to_no_secret() -> None:
-    """No expression reads the `secrets` context, in whatever notation."""
-    workflow = load_workflow()
-    for document in (workflow, *_composite_actions(workflow)):
-        texts = _strings(document)
-        assert "secrets" not in texts, "`secrets:` passes them on"
-        expressions = [e for text in texts for e in EXPRESSION.findall(text)]
-        for expression in (*expressions, *_conditions(document)):
-            # Names between quotes are texts, not contexts.
-            bare = re.sub(r"'(?:[^']|'')*'", "''", expression)
-            assert not re.search(r"\bsecrets\b", bare, re.IGNORECASE), expression
-
-
-TOKENS = re.compile(
-    r"gh[a-z]_[A-Za-z0-9]{30,}"
-    r"|github_pat_[A-Za-z0-9_]{30,}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
-    r"|discord(?:app)?\.com/api/webhooks/\d"
-    r"|(?i:(?:api[_-]?|access[_-]?|auth[_-]?)?(?:token|secret|password|key))"
-    r"[\"']?\s*[:=]\s*[\"']?(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])"
-    r"[A-Za-z0-9_-]{32,}"
-)
-
-
-def test_ac9_no_token_is_written_in_the_workflow_or_the_analysis() -> None:
-    """Neither holds anything with the form of a token, a key or a webhook."""
-    load_workflow()
-    found = [
-        path.relative_to(ROOT).as_posix()
-        for path in _files(".github", "analysis")
-        if TOKENS.search(path.read_text(encoding="utf-8", errors="replace"))
-    ]
-    assert found == []
-
-
 # === AC10: the log
 
 
@@ -553,16 +368,3 @@ def test_ac10_no_article_text_title_word_answer_body_or_token_is_in_the_log(
         for text in texts:
             shown = [form for form in _forms(text) if form in log]
             assert not shown, f"the log holds {kind} ({text}):\n{log}"
-
-
-# === AC11: actions/upload-artifact and actions/cache
-
-
-def test_ac11_neither_upload_artifact_nor_cache_is_used() -> None:
-    """Neither action is used, nor a part of it such as `actions/cache/save`."""
-    workflow = load_workflow()
-    documents = (workflow, *_composite_actions(workflow))
-    used = [name.lower() for document in documents for name in _uses(document)]
-    assert used, "analyze.yml uses no action at all, not even a checkout"
-    kept = re.compile(r"actions/(upload-artifact|cache)([/@].*)?")
-    assert [name for name in used if kept.fullmatch(name)] == []

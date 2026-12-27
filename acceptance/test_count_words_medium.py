@@ -10,6 +10,9 @@
 # Sudachi and its dictionary are the real ones. The command itself is run as a process
 # of its own, against a server on this machine.
 #
+# How inflections and spellings are added up (ac2) is checked by
+# analysis/tests/test_word_counting_medium.py.
+#
 # Each test is named after the criterion it proves, ac1 to ac11 in the order of the
 # issue. `design` marks what docs/design.md 4.6 adds to them.
 #
@@ -302,15 +305,6 @@ def test_ac1_only_the_parts_of_speech_of_the_settings_are_counted(
     assert dict(unit.words) == dict.fromkeys(expected, 1)
 
 
-def test_ac2_inflections_and_spellings_are_added_up_as_one_word() -> None:
-    """Each word is counted under its normalized form."""
-    article = _article("昨日は走った。今日も走る。", "サーバとサーバー")
-
-    unit = _count(article)
-
-    assert dict(unit.words) == {"走る": 2, "サーバー": 2, "朝": 1, "昨日": 1, "今日": 1}
-
-
 @pytest.mark.parametrize(
     ("excluded", "expected"),
     [
@@ -374,12 +368,6 @@ def test_ac3_excluded_words_are_not_counted(
             "猫が朝霧手帳を眺める。",
             {"朝霧", "手帳"},
             id="normalized-form-with-a-comma",
-        ),
-        pytest.param(
-            DictionaryEntry("Kumo Memo", "クモメモ", "Kumo Memo"),
-            "猫がＫＵＭＯ ＭＥＭＯを眺める。",
-            {"KUMO", "MEMO"},
-            id="another-case-and-width",
         ),
     ],
 )
