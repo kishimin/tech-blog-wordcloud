@@ -37,7 +37,7 @@ describe("the header", () => {
     await renderAdmin();
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Tech Blog Word Cloud — 管理",
+      "ブログモ — 管理",
     );
     expect(screen.getByText("Cloudflare Access でログイン中")).toBeTruthy();
   });

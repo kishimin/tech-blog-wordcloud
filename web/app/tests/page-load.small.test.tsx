@@ -48,10 +48,10 @@ describe("opening the viewing page", () => {
     await renderPage();
 
     expect(screen.getByRole("banner").textContent).toBe(
-      "Tech Blog Word Cloud最終解析 2026/12/17 06:03",
+      "ブログモ最終解析 2026/12/17 06:03",
     );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Tech Blog Word Cloud",
+      "ブログモ",
     );
   });
 
