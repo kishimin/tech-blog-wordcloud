@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from sudachipy.sudachipy import Tokenizer
 
+from tech_blog_wordcloud.spelling import Word, add_up
 from tech_blog_wordcloud.tokenizer import UserDictionaryBuildError, open_tokenizer
 from tech_blog_wordcloud.user_dictionary import DictionaryEntry
 from tech_blog_wordcloud.word_counter import count_words
@@ -44,6 +45,11 @@ def with_entries() -> Iterator[Tokenizer]:
         yield tokenizer
 
 
+def _shown(tokenizer: Tokenizer, text: str, rules: WordRules) -> Counter[str]:
+    """Count the words of a text the way a unit shows them."""
+    return Counter(add_up(count_words(tokenizer, text, rules)))
+
+
 # --- the words of a text
 
 
@@ -51,7 +57,7 @@ def test_inflections_and_spellings_are_counted_under_their_normalized_form(
     plain: Tokenizer,
 ) -> None:
     """走った and 走る are one word, and only the included parts of speech count."""
-    counts = count_words(plain, "昨日は走った。今日も走る。", RULES)
+    counts = _shown(plain, "昨日は走った。今日も走る。", RULES)
 
     assert counts == Counter({"走る": 2, "昨日": 1, "今日": 1})
 
@@ -63,16 +69,16 @@ def test_an_auxiliary_verb_counts_only_when_the_settings_include_it(
     text = "猫が走ります。猫です。"
     with_auxiliaries = WordRules(RULES.included_pos | {"助動詞"}, frozenset())
 
-    assert count_words(plain, text, RULES) == Counter({"猫": 2, "走る": 1})
-    assert count_words(plain, text, with_auxiliaries) == Counter(
+    assert _shown(plain, text, RULES) == Counter({"猫": 2, "走る": 1})
+    assert _shown(plain, text, with_auxiliaries) == Counter(
         {"猫": 2, "走る": 1, "ます": 1, "です": 1}
     )
 
 
 def test_every_line_of_the_text_is_counted(plain: Tokenizer) -> None:
     """Empty lines add nothing, and no text at all is no word."""
-    assert count_words(plain, "猫\n\n猫\n", RULES) == Counter({"猫": 2})
-    assert count_words(plain, "", RULES) == Counter()
+    assert _shown(plain, "猫\n\n猫\n", RULES) == Counter({"猫": 2})
+    assert _shown(plain, "", RULES) == Counter()
 
 
 def test_a_line_longer_than_sudachi_takes_is_counted_in_pieces(
@@ -83,7 +89,7 @@ def test_a_line_longer_than_sudachi_takes_is_counted_in_pieces(
     repeats = 5000
     assert len(sentence.encode()) * repeats > 49_149
 
-    counts = count_words(plain, sentence * repeats, RULES)
+    counts = _shown(plain, sentence * repeats, RULES)
 
     assert counts == Counter({"猫": repeats, "走る": repeats})
 
@@ -92,9 +98,61 @@ def test_the_rules_of_the_settings_apply(plain: Tokenizer) -> None:
     """Parts of speech, excluded forms and the shape of a word, all of them."""
     rules = WordRules(frozenset({NOUN}), frozenset({"雲海"}))
 
-    counts = count_words(plain, "猫が雲海を走った。3 と★", rules)
+    counts = _shown(plain, "猫が雲海を走った。3 と★", rules)
 
     assert counts == Counter({"猫": 1})
+
+
+# --- the spelling of a word
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        pytest.param("した", [("為る", "する")], id="inflected"),
+        pytest.param(
+            "できた。出来た。",
+            [("出来る", "できる"), ("出来る", "出来る")],
+            id="two-spellings",
+        ),
+        pytest.param("Playwright", [("playwright", "Playwright")], id="case"),
+        pytest.param("Web", [("ウェブ", "Web")], id="case-and-another-script"),
+        pytest.param("The", [("ザ", "The")], id="a-form-in-upper-case"),
+        pytest.param("\uff2b\uff35\uff2d\uff2f", [("kumo", "KUMO")], id="full-width"),
+        pytest.param("ﾃｽﾄ", [("テスト", "テスト")], id="half-width"),
+    ],
+)
+def test_a_word_keeps_the_spelling_of_the_article(
+    plain: Tokenizer, text: str, words: list[tuple[str, str]]
+) -> None:
+    """Only the inflection and the width of the characters go."""
+    counts = count_words(plain, text, RULES)
+
+    assert counts == Counter([Word(*word) for word in words])
+
+
+def test_a_sign_that_stands_for_a_word_is_shown_as_the_word(
+    plain: Tokenizer,
+) -> None:
+    """The sign itself is not one of the words that are counted."""
+    assert count_words(plain, "‰", RULES) == Counter({Word("パーミル", "パーミル"): 1})
+
+
+@pytest.mark.parametrize("excluded", ["する", "為る"])
+def test_a_word_is_excluded_by_its_spelling_and_by_its_normalized_form(
+    plain: Tokenizer, excluded: str
+) -> None:
+    """The owner can register the word as the page shows it."""
+    rules = WordRules(RULES.included_pos, frozenset({excluded}))
+
+    assert _shown(plain, "確認した。", rules) == Counter({"確認": 1})
+
+
+def test_an_inflection_excludes_nothing(plain: Tokenizer) -> None:
+    """It is neither the spelling nor the normalized form."""
+    rules = WordRules(RULES.included_pos, frozenset({"した", "し"}))
+
+    assert _shown(plain, "確認した。", rules) == Counter({"確認": 1, "する": 1})
 
 
 # --- the owner's words
@@ -122,14 +180,15 @@ def test_a_registered_word_is_counted_whole_under_its_registered_form(
     """Whatever characters the form has, the form itself is what is counted."""
     counts = count_words(with_entries, sentence, RULES)
 
-    assert counts == Counter({"猫": 1, registered: 1, "眺める": 1})
+    words = ("猫", registered, "眺める")
+    assert counts == Counter(Word(word, word) for word in words)
 
 
 def test_a_registered_form_without_a_letter_is_not_counted(
     with_entries: Tokenizer,
 ) -> None:
     """The shape of a word is judged for the owner's words like for any other."""
-    counts = count_words(with_entries, "猫が月影帳を眺める。", RULES)
+    counts = _shown(with_entries, "猫が月影帳を眺める。", RULES)
 
     assert counts == Counter({"猫": 1, "眺める": 1})
 
@@ -140,7 +199,7 @@ def test_a_registered_word_is_a_noun_for_the_parts_of_speech(
     """Without nouns in the settings it is not counted."""
     rules = WordRules(frozenset({"動詞"}), frozenset())
 
-    counts = count_words(with_entries, "猫が朝霧手帳を眺める。", rules)
+    counts = _shown(with_entries, "猫が朝霧手帳を眺める。", rules)
 
     assert counts == Counter({"眺める": 1})
 
@@ -153,8 +212,8 @@ def test_a_registered_form_is_excluded_by_the_form_and_not_by_the_surface(
     by_surface = WordRules(frozenset({NOUN}), frozenset({"朝霧手帳"}))
     sentence = "朝霧手帳"
 
-    assert count_words(with_entries, sentence, by_form) == Counter()
-    assert count_words(with_entries, sentence, by_surface) == Counter({"朝霧,手帳": 1})
+    assert _shown(with_entries, sentence, by_form) == Counter()
+    assert _shown(with_entries, sentence, by_surface) == Counter({"朝霧,手帳": 1})
 
 
 def test_the_words_of_sudachi_are_unchanged_by_the_user_dictionary(
@@ -163,7 +222,7 @@ def test_the_words_of_sudachi_are_unchanged_by_the_user_dictionary(
     """A text without the owner's words is counted the same."""
     text = "昨日は走った。猫が庭を眺める。"
 
-    assert count_words(with_entries, text, RULES) == count_words(plain, text, RULES)
+    assert _shown(with_entries, text, RULES) == _shown(plain, text, RULES)
 
 
 # --- building the dictionary
@@ -193,9 +252,7 @@ def test_the_files_of_the_build_are_removed_when_the_tokenizer_is_closed(
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
     with open_tokenizer(ENTRIES[:1]) as tokenizer:
-        assert count_words(tokenizer, "架空雲海計画", RULES) == Counter(
-            {"架空雲海計画": 1}
-        )
+        assert _shown(tokenizer, "架空雲海計画", RULES) == Counter({"架空雲海計画": 1})
         assert list(tmp_path.iterdir()) != []
 
     assert list(tmp_path.iterdir()) == []

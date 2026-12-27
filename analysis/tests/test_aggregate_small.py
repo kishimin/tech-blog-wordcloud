@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from tech_blog_wordcloud.aggregate import MOST_WORDS, CountedArticle, Unit, aggregate
 from tech_blog_wordcloud.article_model import Article
+from tech_blog_wordcloud.spelling import Word
 
 JST = timezone(timedelta(hours=9))
 SOME_DAY = datetime(2025, 4, 1, 9, 0, tzinfo=JST)
@@ -26,6 +27,10 @@ def _counted(
         published_at=published_at,
         html="<p>ignored</p>",
     )
+    return _spelled(article, {Word(word, word): n for word, n in words.items()})
+
+
+def _spelled(article: Article, words: dict[Word, int]) -> CountedArticle:
     return CountedArticle(article, Counter(words))
 
 
@@ -158,6 +163,31 @@ def test_words_are_ordered_by_frequency_and_then_by_code_point() -> None:
         ("\ufa11", 1),
         ("\U00020bb7", 1),
     )
+
+
+def test_each_unit_shows_the_spelling_its_own_articles_use_most() -> None:
+    """The statistics count one word, whatever its spellings are."""
+    kana, kanji = Word("出来る", "できる"), Word("出来る", "出来る")
+    in_kana = _spelled(_counted("qiita", "a", {}).article, {kana: 2})
+    in_kanji = _spelled(_counted("zenn", "b", {}).article, {kanji: 1})
+
+    units = aggregate([in_kana, in_kanji])
+
+    assert _unit(units, "all", "all").words == (("できる", 3),)
+    assert _unit(units, "article", "qiita:a").words == (("できる", 2),)
+    assert _unit(units, "article", "zenn:b").words == (("出来る", 1),)
+    assert _unit(units, "all", "all").distinct_tokens == 1
+    assert _unit(units, "all", "all").total_tokens == 3
+
+
+def test_equally_frequent_words_are_ordered_by_the_spelling_that_is_shown() -> None:
+    """The normalized forms would put them the other way round."""
+    article = _counted("qiita", "a", {}).article
+    words = {Word("為る", "する"): 1, Word("庭", "庭"): 1}
+
+    units = aggregate([_spelled(article, words)])
+
+    assert _unit(units, "all", "all").words == (("する", 1), ("庭", 1))
 
 
 def test_a_unit_keeps_the_300_most_frequent_words_and_counts_all_of_them() -> None:
