@@ -1,8 +1,8 @@
 /* The admin site of docs/ui-design.md 3, on top of the tokens and controls of styles.css. */
 
-/* Keeps what gets the focus from going below the notices, which take two lines on a phone. */
+/* Keeps what gets the focus from going below the notices, which take three lines on a phone. */
 html {
-  scroll-padding-top: 96px;
+  scroll-padding-top: 120px;
 }
 
 .admin .body {
