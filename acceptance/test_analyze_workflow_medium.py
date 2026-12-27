@@ -80,7 +80,6 @@ from acceptance.worker_on_loopback import (
     Scenario,
 )
 
-
 if os.environ.get(SANDBOX_MARKER) == "1":
     pytest.skip(
         "this run is a job reproduced inside the acceptance test's own sandbox;"
