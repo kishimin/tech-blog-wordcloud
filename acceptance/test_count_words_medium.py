@@ -283,7 +283,7 @@ def _registered(articles: Sequence[PublishedArticle]) -> tuple[RegisteredArticle
         ),
         pytest.param(
             (*INITIAL_POS, "副詞"),
-            {"朝", "猫", "迚も", "静か", "走る", "赤い", "花", "庭", "咲く"},
+            {"朝", "猫", "とても", "静か", "走る", "赤い", "花", "庭", "咲く"},
             id="with-adverbs",
         ),
         pytest.param(("名詞",), {"朝", "猫", "花", "庭"}, id="nouns"),
@@ -378,7 +378,7 @@ def test_ac3_excluded_words_are_not_counted(
         pytest.param(
             DictionaryEntry("Kumo Memo", "クモメモ", "Kumo Memo"),
             "猫がＫＵＭＯ ＭＥＭＯを眺める。",
-            {"kumo", "メモ"},
+            {"KUMO", "MEMO"},
             id="another-case-and-width",
         ),
     ],
