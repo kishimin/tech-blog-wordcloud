@@ -56,10 +56,12 @@ def _shown(tokenizer: Tokenizer, text: str, rules: WordRules) -> Counter[str]:
 def test_inflections_and_spellings_are_counted_under_their_normalized_form(
     plain: Tokenizer,
 ) -> None:
-    """走った and 走る are one word, and only the included parts of speech count."""
-    counts = _shown(plain, "昨日は走った。今日も走る。", RULES)
+    """走った and 走る are one word, and so are サーバ and サーバー."""
+    text = "昨日は走った。今日も走る。\nサーバとサーバー"
 
-    assert counts == Counter({"走る": 2, "昨日": 1, "今日": 1})
+    counts = _shown(plain, text, RULES)
+
+    assert counts == Counter({"走る": 2, "サーバー": 2, "昨日": 1, "今日": 1})
 
 
 def test_an_auxiliary_verb_counts_only_when_the_settings_include_it(
@@ -187,6 +189,13 @@ def test_a_registered_word_is_counted_whole_under_its_registered_form(
 
     words = ("猫", registered, "眺める")
     assert counts == Counter(Word(word, word) for word in words)
+
+
+def test_the_same_text_is_split_without_the_registered_word(plain: Tokenizer) -> None:
+    """So it is the user dictionary that keeps it whole above."""
+    counts = _shown(plain, "猫がＫＵＭＯ ＭＥＭＯを眺める。", RULES)
+
+    assert counts == Counter({"猫": 1, "KUMO": 1, "MEMO": 1, "眺める": 1})
 
 
 def test_a_registered_form_without_a_letter_is_not_counted(
