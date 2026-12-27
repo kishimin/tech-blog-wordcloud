@@ -39,17 +39,21 @@ def _word_of(morpheme: Morpheme) -> Word:
         registered = morpheme.user_data()
         return Word(registered, registered)
     form = morpheme.normalized_form()
-    spelling = _spelling_of(morpheme)
+    spelling = _spelling_of(morpheme, form)
     # ‰ is counted as パーミル. The sign alone would not be a word, so it is not shown.
     return Word(form, spelling if has_the_shape_of_a_word(spelling) else form)
 
 
-def _spelling_of(morpheme: Morpheme) -> str:
+def _spelling_of(morpheme: Morpheme, form: str) -> str:
     """Return how the article writes a morpheme, without its inflection.
 
     Sudachi changes the case of letters in the dictionary form (The to THE), so a
-    word that differs from it in nothing else is taken as it was written.
+    word that differs from it in nothing else is taken as it was written. It also
+    takes 感じた for the old 感ずる, whose normalized form is the 感じる of today.
     """
     surface = unicodedata.normalize("NFKC", morpheme.surface())
     uninflected = unicodedata.normalize("NFKC", morpheme.dictionary_form())
-    return surface if surface.casefold() == uninflected.casefold() else uninflected
+    if surface.casefold() == uninflected.casefold():
+        return surface
+    stem = uninflected.removesuffix("ずる")
+    return form if form == f"{stem}じる" else uninflected

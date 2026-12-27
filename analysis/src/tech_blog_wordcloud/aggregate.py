@@ -76,16 +76,15 @@ def _unit(kind: str, key: str, label: str, members: Iterable[CountedArticle]) ->
     counts: Counter[Word] = Counter()
     for item in members:
         counts.update(item.words)
-    frequencies = add_up(counts)
     # The frequency first and, among equal ones, the code points of the word, which
     # is how Python compares strings.
-    ranked = sorted(frequencies.items(), key=lambda pair: (-pair[1], pair[0]))
+    ranked = sorted(add_up(counts).items(), key=lambda pair: (-pair[1], pair[0]))
     return Unit(
         type=kind,
         key=key,
         label=label,
         article_count=len(members),
-        total_tokens=sum(frequencies.values()),
-        distinct_tokens=len(frequencies),
+        total_tokens=counts.total(),
+        distinct_tokens=len({word.form for word in counts}),
         words=tuple(ranked[:MOST_WORDS]),
     )
