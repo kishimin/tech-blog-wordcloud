@@ -7,7 +7,7 @@ export const PageHeader = ({
   readonly analyzedAt: string | null;
 }): JSX.Element => (
   <header>
-    <h1>Tech Blog Word Cloud</h1>
+    <h1>ブログモ</h1>
     {analyzedAt === null ? null : <p>最終解析 {formatJapanTime(analyzedAt)}</p>}
   </header>
 );
