@@ -22,10 +22,18 @@ class WordRules:
         """Tell whether a morpheme is counted, by its major part of speech and form."""
         return (
             pos in self.included_pos
-            and normalized_form not in self.excluded_words
-            and _has_letter(normalized_form)
-            and not _is_one_hiragana(normalized_form)
+            and not self.excludes(normalized_form)
+            and has_the_shape_of_a_word(normalized_form)
         )
+
+    def excludes(self, text: str) -> bool:
+        """Tell whether the settings list a text, as a whole and as it is written."""
+        return text in self.excluded_words
+
+
+def has_the_shape_of_a_word(text: str) -> bool:
+    """Tell whether a text is more than symbols, numbers or a single hiragana."""
+    return _has_letter(text) and not _is_one_hiragana(text)
 
 
 def _has_letter(text: str) -> bool:
