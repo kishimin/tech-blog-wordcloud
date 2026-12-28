@@ -205,9 +205,7 @@ describe("updating now", () => {
     await click(button("今すぐ更新"));
 
     expect(api.requestAnalysis).toHaveBeenCalledTimes(1);
-    expect(status()).toBe(
-      "解析を依頼しました（次の定期の確認で反映されます。数時間かかることがあります）",
-    );
+    expect(status()).toBe("解析を依頼しました（通常は数分で反映されます）");
     expect(rows()[0]?.[2]).toBe("○ 待機中");
     expect(button("今すぐ更新").disabled).toBe(true);
   });

@@ -21,6 +21,7 @@ import {
   requestAnalysis,
   saveSettings,
 } from "./settings-store";
+import { startAnalysis } from "./start-analysis";
 import type { AppEnv, AppOptions } from "./types";
 
 const text = z.string().transform(normalizeText);
@@ -55,13 +56,20 @@ const alreadyListed = (): ApiError =>
 
 /** `/api/admin`: only the owner calls it, through Cloudflare Access. */
 export function adminRoutes(options: AppOptions): Hono<AppEnv> {
-  const { now } = options;
+  const { now, send } = options;
   const routes = new Hono<AppEnv>();
   routes.use("*", async (c, next) => {
     await next();
     c.res.headers.set("Cache-Control", "no-store");
   });
   routes.use("*", accessAuth(options), sameOriginChanges);
+  // Every change that succeeds has also asked for an analysis.
+  routes.use("*", async (c, next) => {
+    await next();
+    if (c.req.method !== "GET" && c.res.ok) {
+      await startAnalysis(c.env, send);
+    }
+  });
 
   routes.get("/settings", async (c) => {
     const { qiitaUserId, zennUsername, includedPos } = await loadAnalysisConfig(

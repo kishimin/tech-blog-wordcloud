@@ -28,9 +28,9 @@ API は `docs/api-design.md`、画面は `docs/ui-design.md` に分ける。各 
 Sudachi は Worker の中では動かさない。辞書が数十 MB あり、Worker のサイズ上限を超えるためである。
 解析は GitHub Actions で行い、ワードクラウドはブラウザが頻度から描く。Worker は設定と頻度を配るだけにする。
 
-運用に API トークンや共有の秘密を使わない（NFR-3）。Worker から GitHub を呼ばず、Actions が定期の起動（4.5）で Worker へ依頼を取りに行く。
+運用に API トークンや共有の秘密を使わない（NFR-3）。例外は、Worker が GitHub の解析を起動するためのトークン 1 つである（4.5）。
 Actions から Worker への認証は GitHub の OIDC トークンで行い、デプロイは GitHub と連携した Workers Builds が行う。
-トークンを置く場所（GitHub Secrets、Worker の secret）が無いので、漏れる・失効する・入れ忘れる、が起きない。
+ほかにトークンを置かないので、漏れる・失効する・入れ忘れる、が起きるのはこの 1 つだけで、失効しても解析の起動が遅くなるだけで済む。
 
 ### 1.1 ディレクトリ
 
@@ -247,7 +247,7 @@ HTML から次の要素を取り除いてから、文字列を取り出す。要
 
 ### 4.5 起動
 
-Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: cron: "*/5 * * * *"`）と手動（`workflow_dispatch`）で起動し、
+`analyze.yml` は、Worker からの起動（`workflow_dispatch`）、予備の 5 分ごとの設定（`schedule: cron: "*/5 * * * *"`）、手動で起動し、
 最初に `POST /api/internal/analysis-runs/claim` で「いま解析するか」を Worker に尋ねる。Worker は次のどちらかなら依頼を 1 つ渡す。
 
 | きっかけ | Worker の判断 |
@@ -264,9 +264,14 @@ Worker は GitHub を呼ばない。`analyze.yml` が 5 分ごと（`schedule: c
 - 依頼が無ければ、ワークフローは解析の手順を飛ばして数秒で終わる。公開リポジトリなので Actions の時間は無料である。
 - `concurrency` を 1 つのグループにし、`cancel-in-progress: false` とする。実行中の解析を取り消さない。
 - GitHub の `schedule` は、5 分ごとに設定しても遅れたり飛ばされたりする。2026-12-26 からの 24 時間の実測では数時間に 1 回だった（#26）。
-  そのため反映までの時間は約束せず、画面では次の定期の確認で反映し、数時間かかることがあると伝える（FR-29）。毎朝の解析も 6:00 JST から数時間遅れることがある。
-- 急ぐときは手動で起動する: `gh workflow run analyze.yml -R kishimin/tech-blog-wordcloud`
-- ワークフローが自分を起動し直して待ち続ける案は、ランナーをほぼ一日中使うので採らない。Worker から GitHub を呼ぶ案は、トークンが要るので採らない（NFR-3）。
+  2026-12-28 にも、登録したユーザー辞書が 30 分以上待たされた。そこで、起動は Worker が行い、GitHub の `schedule` はトークンが切れたときの予備として残す（#36）。
+- Worker が起動するのは次のときである。どちらも `POST https://api.github.com/repos/kishimin/tech-blog-wordcloud/actions/workflows/analyze.yml/dispatches` を `main` に対して呼ぶ。
+  - 管理用 API の変更か「今すぐ更新」が成功した直後。続けて変更すると起動も続くが、`concurrency` で待つ実行は 1 つだけになり、最後の実行が残りの依頼をまとめて拾う。
+  - Cloudflare の Cron Trigger による 10 分ごとの見回りで、待っている依頼か、まだ行っていない朝の解析があり、解析中でないとき。10 分ごとなので 6:00 JST ちょうどにも動く。
+- トークンは Worker の secret `GITHUB_DISPATCH_TOKEN` に置く。無ければ GitHub を呼ばないので、手元とテストでは何も起動しない。
+- 起動の要求は 10 秒で打ち切り、転送はたどらない。失敗しても管理用 API の応答は変えず、ログには状態コードか例外の名前だけを出す。
+- 手動で起動するとき: `gh workflow run analyze.yml -R kishimin/tech-blog-wordcloud`
+- ワークフローが自分を起動し直して待ち続ける案は、トークンは要らないが、ランナーをほぼ一日中使うので採らない。
 
 ワークフローの決まりは次のとおりである。
 
@@ -462,7 +467,7 @@ Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブ�
 - ビルドの出力は、閲覧画面が `app/dist/index.html`、管理サイトが `app/dist/admin/index.html`、Worker が `worker/dist/index.js` である。
   Worker のビルドは `wrangler deploy --dry-run` で行い、Cloudflare へ送らずに、束ねられないコードと誤った設定をデプロイの前に見つける。
 - `web/wrangler.jsonc` に、Worker 名 `tech-blog-wordcloud`、Static Assets（`app/dist`、束縛名 `ASSETS`）、D1（3.1）、
-  `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。Worker の secret は使わない。
+  `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD`（秘密情報ではない識別子）を書く。Worker の secret は、解析を起動するトークンだけを使う（8.2）。
 - 手元で Worker を動かすときの `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` は、`web/.dev.vars.example` を `web/.dev.vars` へ写して使う（ADR-0075）。
   架空の値なので、手元の Worker は本番のチームのトークンを受け付けない。
 - wrangler は `web/package.json` で版を固定する。`bunx` は導入済みの版を使う。
@@ -496,6 +501,21 @@ User Details・Memberships（読み取り）である。実物のトークンは
 このままでは、デプロイコマンドの前半（マイグレーションの適用）が失敗し、`&&` の後ろの Worker のデプロイは行われない。
 そこで、#10 の手順 4 で、自動で作られたトークンにアカウントの D1 の「編集」を足す。既にあるトークンの権限を足すだけなので、トークンは増えず、
 GitHub にも Worker にも値を置かない（NFR-3）。マイグレーションは Workers Builds が適用する（NFR-14）。
+
+## 8.2 解析を起動するトークン
+
+オーナーが GitHub で作り、Cloudflare のダッシュボード（Worker の Settings → Variables and Secrets）に、種類を Secret として入れる。デプロイしても消えない。
+
+| 項目 | 値 |
+| --- | --- |
+| 名前 | `GITHUB_DISPATCH_TOKEN` |
+| 種類 | GitHub の fine-grained personal access token |
+| 対象 | `kishimin/tech-blog-wordcloud` だけ |
+| 権限 | Actions の Read and write だけ（Metadata の読み取りは自動で付く） |
+| 期限 | 366 日（組織の上限。無期限は選べない）。2026-12-28 に作るものは 2027-12-29 に切れるので、その前に作り直す |
+
+この権限で漏れたときにできることは、このリポジトリのワークフローの起動・停止・取り消しと、実行の記録の削除までで、コードは変えられない。
+失効すると、Worker のログに `analysis_start_failed 401` が出て、起動は GitHub の `schedule` だけになる。作り直して同じ名前で入れ直す。
 
 ## 9. 未決事項と確かめること
 

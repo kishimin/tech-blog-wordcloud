@@ -30,7 +30,7 @@ Fetch the owner's Qiita and Zenn articles, count their words with Sudachi, and s
 The repository holds the analysis (`analysis/`, Python) and the Worker and screens (`web/`, TypeScript).
 The development foundation (the checks that every pull request has to pass), the Worker's D1 schema and APIs, and both screens exist so far:
 `web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token), the admin API (`/api/admin`, for the owner behind Cloudflare Access) and the public API (`/api/public`).
-`.github/workflows/analyze.yml` asks the Worker for work on a schedule and runs the analysis when there is some.
+`.github/workflows/analyze.yml` asks the Worker for work and runs the analysis when there is some. The Worker starts it when there is a request.
 `web/app/` holds the viewing page (`/`), the privacy policy (`/privacy/`) and the admin site (`/admin/`).
 The published public pages are measured with Google Analytics, and the contact form is a Google form (`docs/design.md` 5.1).
 `web/wrangler.jsonc` describes the Worker that Cloudflare Workers Builds deploys from `main`; no workflow here deploys, so no Cloudflare token is stored.
@@ -131,9 +131,9 @@ Each command works on its own, so you can run any one of them alone.
 The analysis itself is the command `python -m tech_blog_wordcloud analyze --run-id <runId> --worker-url <Worker URL>`.
 It is started by the analysis workflow, because it needs the OIDC variables (`ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`) that Actions gives to a job, so it is not listed under Available Commands.
 It exits with 0 on success, with 1 when the settings cannot be had, the user dictionary cannot be built, every medium fails or the results are not accepted, and with 2 on a bug of the program, which is reported by its type and place only.
-`.github/workflows/analyze.yml` starts on a schedule and by hand (`workflow_dispatch`), and first asks the Worker whether there is a request (`claim`).
-The schedule is set to every five minutes, but GitHub delays and drops scheduled runs, so a request can wait for hours.
-To have it picked up without waiting, start the workflow by hand: `gh workflow run analyze.yml -R kishimin/tech-blog-wordcloud`.
+`.github/workflows/analyze.yml` is started by the Worker, on a schedule and by hand (`workflow_dispatch`), and first asks the Worker whether there is a request (`claim`).
+The Worker starts it right after a request and every morning, with the token of `docs/design.md` 8.2. The schedule is only the reserve: GitHub delays and drops scheduled runs, so without the token a request can wait for hours.
+To start the workflow by hand: `gh workflow run analyze.yml -R kishimin/tech-blog-wordcloud`.
 Without one it ends within seconds and installs nothing; with one it runs `uv sync --locked`, the analysis, and then reports `success` or `failure` (`finish`), and the job fails when the analysis, the claim or the report fails.
 It reads no secret: each request to the Worker carries a new GitHub OIDC token.
 The Worker is not published until Workers Builds is connected (issue #10), so every claim fails until then.

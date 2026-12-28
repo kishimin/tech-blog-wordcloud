@@ -16,6 +16,8 @@
     // encoded path (/%61dmin/) does not match, but is redirected to one that does.
     "run_worker_first": ["/admin", "/admin/*", "/api/*"]
   },
+  // Looks for requests that wait and for the daily analysis (docs/design.md 4.5).
+  "triggers": { "crons": ["*/10 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

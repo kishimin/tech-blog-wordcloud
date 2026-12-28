@@ -28,6 +28,8 @@ export interface Env {
   /** The Access team that issues the tokens, as `https://<team>.cloudflareaccess.com`. */
   ACCESS_TEAM_DOMAIN?: string | undefined;
   ACCESS_AUD?: string | undefined;
+  /** The one secret: it starts the analysis (docs/design.md 8.2). Without it, nothing does. */
+  GITHUB_DISPATCH_TOKEN?: string | undefined;
 }
 
 export interface AppEnv {
@@ -43,4 +45,6 @@ export interface AppOptions {
   jwks: JWTVerifyGetKey;
   /** The keys that an Access team signs with. Without it, the admin site stays closed. */
   accessJwks?: (teamDomain: string) => JWTVerifyGetKey;
+  /** Sends a request to GitHub. Without it, the analysis is not started from here. */
+  send?: (request: Request) => Promise<Response>;
 }

@@ -71,7 +71,7 @@ Cloudflare Access の後ろにあり、Worker も `Cf-Access-Jwt-Assertion` を�
 { "analysis": { "requested": true } }
 ```
 
-依頼は `analyze.yml` の次の定期の確認で拾われる。数時間かかることがある（`docs/design.md` 4.5）。Worker は GitHub を呼ばない。
+依頼を入れた後、Worker は `analyze.yml` を起動してから応答する（`docs/design.md` 4.5）。起動できなくても応答は変えない。変更と依頼は入っていて、後の見回りが起動し直すためである。
 
 - 403 は、`/api/admin` の下のすべてのパスとメソッドで、ほかの検査より先に返す。何も読まず、何も変えない。
 - 400・404・409・500 を返したときは、変更も依頼も入らない。

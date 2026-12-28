@@ -9,6 +9,10 @@ const handedOver = z.array(
   z.object({ run_id: z.number(), reason: z.string() }),
 );
 
+/** Before this, a run in progress must have started to count as lost. */
+const lostBefore = (now: Date): string =>
+  new Date(now.getTime() - LOST_AFTER_MS).toISOString();
+
 export interface ClaimedRun {
   runId: number;
   reasons: string[];
@@ -25,7 +29,6 @@ export async function claimRun(
   githubRunUrl: string,
 ): Promise<ClaimedRun | undefined> {
   const at = now.toISOString();
-  const lostBefore = new Date(now.getTime() - LOST_AFTER_MS).toISOString();
   const daily = dailyRunWindow(now);
   const noneInProgress =
     "NOT EXISTS (SELECT 1 FROM analysis_runs WHERE status = 'in_progress')";
@@ -34,7 +37,7 @@ export async function claimRun(
       .prepare(
         "UPDATE analysis_runs SET status = 'failure', finished_at = ? WHERE status = 'in_progress' AND started_at < ?",
       )
-      .bind(at, lostBefore),
+      .bind(at, lostBefore(now)),
     // A daily run that failed still counts, so that it is not retried every 5 minutes.
     db
       .prepare(
@@ -67,6 +70,25 @@ export async function claimRun(
       ...new Set(handedOver.parse(handed?.results).map((r) => r.reason)),
     ],
   };
+}
+
+/** Whether `claimRun` would hand over a run now. Changes nothing. */
+export async function analysisWaits(
+  db: D1Database,
+  now: Date,
+): Promise<boolean> {
+  const daily = dailyRunWindow(now);
+  const [waiting] = await db.batch([
+    db
+      .prepare(
+        `SELECT 1
+         WHERE NOT EXISTS (SELECT 1 FROM analysis_runs WHERE status = 'in_progress' AND started_at >= ?)
+           AND (EXISTS (SELECT 1 FROM analysis_runs WHERE status = 'queued')
+             OR (? AND NOT EXISTS (SELECT 1 FROM analysis_runs WHERE reason = 'schedule' AND requested_at >= ?)))`,
+      )
+      .bind(lostBefore(now), daily.due ? 1 : 0, daily.since),
+  ]);
+  return waiting?.results.length === 1;
 }
 
 /** Ends the requests of a run that is in progress. False when there is no such run to end. */
