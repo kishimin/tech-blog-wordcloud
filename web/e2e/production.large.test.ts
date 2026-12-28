@@ -50,14 +50,16 @@ test.describe("the viewing page", () => {
 
   test("shows both media, each with its own words", async ({ site, view }) => {
     await view.open();
-    let image = await view.image(await site.first("all"));
+    await view.image(await site.first("all"));
 
     const media = (await site.units()).filter(({ type }) => type === "source");
     // Zenn has no official API: when it stops answering, only Qiita is left here.
     expect(media.map(({ label }) => label)).toEqual(["Qiita", "Zenn"]);
     for (const medium of media) {
       await view.choose(medium);
-      image = await view.image(medium, { after: image });
+      // Found by its name. The images may be the same: the unit of all articles holds only
+      // those of one medium when the other could not be read.
+      await view.image(medium);
       await expectShown(view, await site.received(medium), DEFAULT_LIMIT);
     }
   });
@@ -67,7 +69,7 @@ test.describe("the viewing page", () => {
     view,
   }) => {
     await view.open();
-    const imageOfAll = await view.image(await site.first("all"));
+    await view.image(await site.first("all"));
 
     const articles = (await site.units()).filter(
       ({ type }) => type === "article",
@@ -84,7 +86,7 @@ test.describe("the viewing page", () => {
       throw new Error("the site has no article that its title alone finds");
     }
     await view.choose(article);
-    const image = await view.image(article, { after: imageOfAll });
+    const image = await view.image(article);
     await expectShown(view, await site.received(article), DEFAULT_LIMIT);
     await view.expectUrl(article, DEFAULT_LIMIT);
 
