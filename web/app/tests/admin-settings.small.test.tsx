@@ -177,6 +177,7 @@ describe("the parts of speech", () => {
 
   test("are saved in the order of the contract, with the accounts as they are saved", async () => {
     const api = await renderAdmin();
+    api.fetchRuns.mockResolvedValue([WAITING, DONE]);
     await type(qiita(), "not-saved");
     await click(pos("副詞"));
     await click(pos("名詞"));
