@@ -156,6 +156,24 @@ describe("the production entry", () => {
     ]);
   });
 
+  it("looks for waiting requests when Cloudflare's cron calls it", async () => {
+    const requested = stubKeySets();
+    const entry = await loadEntry();
+    const env = {
+      DB: api.db,
+      GITHUB_DISPATCH_TOKEN: "made-up-dispatch-token",
+    };
+
+    await entry.scheduled(undefined, env);
+    expect(requested).toEqual([]);
+
+    await api.addRun("settings");
+    await entry.scheduled(undefined, env);
+    expect(requested).toEqual([
+      expect.stringContaining("/actions/workflows/analyze.yml/dispatches"),
+    ]);
+  });
+
   it("starts the daily run when the system clock passes 6:00 JST, and records that time", async () => {
     stubKeySets();
     const entry = await loadEntry();

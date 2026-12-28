@@ -73,6 +73,10 @@ export class Harness {
   readonly keys: Keys;
   /** The Access teams whose keys were asked for. */
   readonly askedTeams: string[] = [];
+  /** What the app sent to GitHub, and how GitHub answers. */
+  readonly sent: Request[] = [];
+  answerOfGitHub: () => Promise<Response> = () =>
+    Promise.resolve(new Response(null, { status: 204 }));
   #now: Date;
   readonly #app: ReturnType<typeof createApp>;
 
@@ -87,8 +91,15 @@ export class Harness {
         this.askedTeams.push(teamDomain);
         return createLocalJWKSet({ keys: [keys.jwk] });
       },
+      send: this.sendToGitHub,
     });
   }
+
+  /** Stands in for the network. */
+  readonly sendToGitHub = (request: Request): Promise<Response> => {
+    this.sent.push(request);
+    return this.answerOfGitHub();
+  };
 
   get now(): Date {
     return new Date(this.#now);

@@ -41,6 +41,19 @@ describe("web/wrangler.jsonc", () => {
     });
   });
 
+  it("looks for waiting requests every ten minutes, so at 6:00 JST too", async () => {
+    expect(await readWranglerConfig()).toMatchObject({
+      triggers: { crons: ["*/10 * * * *"] },
+    });
+  });
+
+  it("holds no value of the token that starts the analysis", async () => {
+    // A value here would be public and would replace the secret of the dashboard.
+    expect(JSON.stringify(await readWranglerConfig())).not.toContain(
+      "GITHUB_DISPATCH_TOKEN",
+    );
+  });
+
   it("deploys the two Access settings of docs/design.md 8 and no other variable", async () => {
     const { vars } = await readWranglerConfig();
     expect(vars).toEqual({
