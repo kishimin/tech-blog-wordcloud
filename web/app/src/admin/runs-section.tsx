@@ -2,13 +2,10 @@ import { useEffect, type JSX } from "react";
 import { formatJapanShortTime } from "../japan-time";
 import { REASON_LABELS, STATUS_LABELS } from "./labels";
 import { Section } from "./section";
-import type { Run } from "./settings";
+import { hasEnded, type Run } from "./settings";
 import type { Source } from "./use-source";
 
 const REFRESH_MS = 30_000;
-
-const hasEnded = ({ status }: Run): boolean =>
-  status === "success" || status === "failure";
 
 export const RunsSection = ({
   id,

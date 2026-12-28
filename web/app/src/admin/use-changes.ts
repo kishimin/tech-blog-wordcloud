@@ -4,6 +4,8 @@ import { AdminApiError, type FailureKind } from "./admin-api";
 export interface Notice {
   readonly ok: boolean;
   readonly text: string;
+  /** Whether the analysis that the change asked for has not been seen to end. */
+  readonly awaited: boolean;
 }
 
 export interface Change {
@@ -38,6 +40,8 @@ export const useChanges = (
   readonly busy: boolean;
   readonly notice: Notice | undefined;
   readonly make: MakeChange;
+  /** Puts the result of the awaited analysis in the place of the notice. */
+  readonly conclude: (ok: boolean, text: string) => void;
 } => {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>();
@@ -58,7 +62,7 @@ export const useChanges = (
     setNotice(undefined);
     try {
       await send();
-      setNotice({ ok: true, text: done });
+      setNotice({ ok: true, text: done, awaited: true });
       onDone();
       return true;
     } catch (error) {
@@ -66,12 +70,15 @@ export const useChanges = (
       if (kind === "conflict" && onConflict !== undefined) {
         onConflict();
       } else {
-        setNotice({ ok: false, text: failed + REASONS[kind] });
+        setNotice({ ok: false, text: failed + REASONS[kind], awaited: false });
       }
       return false;
     } finally {
       setBusy(false);
     }
   };
-  return { busy, notice, make };
+  const conclude = (ok: boolean, text: string): void => {
+    setNotice({ ok, text, awaited: false });
+  };
+  return { busy, notice, make, conclude };
 };
