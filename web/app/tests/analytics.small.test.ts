@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
+// @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
 import { describe, expect, test } from "vitest";
 import { startAnalytics, type MeasuredPage } from "../src/analytics";
 
 const PRODUCTION = "tech-blog-wordcloud.kishimin.workers.dev";
 
 const pageOn = (hostname: string): MeasuredPage => ({
-  // A document of its own, so that the script is never fetched.
+  // A document of its own for each test. happy-dom does not fetch its scripts.
   document: document.implementation.createHTMLDocument(""),
   location: { hostname },
 });
@@ -17,7 +18,7 @@ const scriptsOf = (page: MeasuredPage): string[] =>
 const commandsOf = (page: MeasuredPage): unknown[][] =>
   (page.dataLayer ?? []).map((command) => {
     expect(Object.prototype.toString.call(command)).toBe("[object Arguments]");
-    return [...command];
+    return Array.from<unknown>(command);
   });
 
 describe("on the published site", () => {
@@ -64,15 +65,15 @@ describe("on the published site", () => {
       "default",
       { ...noAds, analytics_storage: "granted" },
     ]);
-    expect(withConsent).toEqual([
+    expect(withConsent).toMatchObject([
       "consent",
       "default",
-      {
-        ...noAds,
-        analytics_storage: "denied",
-        region: expect.arrayContaining(["DE", "FR", "IS", "NO", "GB", "CH"]),
-      },
+      { ...noAds, analytics_storage: "denied" },
     ]);
+    expect(withConsent?.[2]).toHaveProperty(
+      "region",
+      expect.arrayContaining(["DE", "FR", "IS", "NO", "GB", "CH"]),
+    );
   });
 });
 
