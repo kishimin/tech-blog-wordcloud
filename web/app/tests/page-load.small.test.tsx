@@ -55,6 +55,21 @@ describe("opening the viewing page", () => {
     );
   });
 
+  test("offers the contact form and the privacy policy", async () => {
+    await renderPage();
+
+    expect(
+      screen.getByRole("link", { name: "お問い合わせ" }).getAttribute("href"),
+    ).toBe(
+      "https://docs.google.com/forms/d/e/1FAIpQLSfaUM5kkUBPSXUQyr6fJBFEQXAtLbQFQfGyRqPDGhfSDuvN8Q/viewform",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "プライバシーポリシー" })
+        .getAttribute("href"),
+    ).toBe("/privacy/");
+  });
+
   test("tells that it is reading until the unit arrives", async () => {
     const api = fakeApi();
     api.fetchUnit.mockReturnValue(new Promise(() => undefined));

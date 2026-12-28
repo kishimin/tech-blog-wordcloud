@@ -6,6 +6,9 @@ const wordCloud = vi.hoisted(() => Object.assign(vi.fn(), { stop: vi.fn() }));
 // The real library draws on import, and the DOM here has no canvas to draw on.
 vi.mock("wordcloud", () => ({ default: wordCloud }));
 
+const startAnalytics = vi.hoisted(() => vi.fn());
+vi.mock("../src/analytics", () => ({ startAnalytics }));
+
 const unit = { type: "all", key: "all", label: "全記事" };
 const responses: Record<string, unknown> = {
   "/api/public/units": { analyzedAt: null, units: [unit] },
@@ -53,6 +56,7 @@ describe("the entry of the app", () => {
     expect(root.contains(screen.getByRole("img"))).toBe(true);
     expect(load).toHaveBeenCalledWith('700 120px "Noto Sans JP"', "設計mＷ");
     expect(fetch).toHaveBeenCalledWith("/api/public/units", expect.anything());
+    expect(startAnalytics.mock.calls).toEqual([[window]]);
   });
 
   test("reads the whole page again after the font could not be read", async () => {
