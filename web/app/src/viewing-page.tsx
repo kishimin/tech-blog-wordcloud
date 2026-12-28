@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { cloudDescription } from "./cloud-description";
 import type { RenderCloud } from "./cloud-renderer";
+import { PageFooter } from "./page-footer";
 import { PageHeader } from "./page-header";
 import { pageSearch, readPageUrl } from "./page-url";
 import { pngName } from "./png-name";
@@ -164,6 +165,7 @@ export const ViewingPage = ({
           <WordTable words={words} />
         </div>
       </main>
+      <PageFooter />
     </>
   );
 };

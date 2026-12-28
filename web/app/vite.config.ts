@@ -7,16 +7,20 @@ const page = (path: string): string =>
 
 export default defineConfig({
   root: import.meta.dirname,
-  // Two pages: an unknown path must not show the viewing page in place of the admin site.
+  // Several pages: an unknown path must not show the viewing page in place of the admin site.
   appType: "mpa",
   plugins: [react()],
   build: {
     outDir: "dist",
     emptyOutDir: true,
     rolldownOptions: {
-      // The page lies below /admin, which Access and the Worker guard. Its scripts and styles
+      // The admin page lies below /admin, which Access and the Worker guard. Its scripts and styles
       // are public like those of the viewing page, so they must never hold anything secret.
-      input: [page("index.html"), page("admin/index.html")],
+      input: [
+        page("index.html"),
+        page("privacy/index.html"),
+        page("admin/index.html"),
+      ],
     },
   },
 });

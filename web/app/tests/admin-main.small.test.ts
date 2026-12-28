@@ -2,6 +2,9 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+const startAnalytics = vi.hoisted(() => vi.fn());
+vi.mock("../src/analytics", () => ({ startAnalytics }));
+
 const answers: Record<string, unknown> = {
   "/api/admin/settings": {
     qiitaUserId: "kakuu-user",
@@ -38,5 +41,7 @@ describe("the entry of the admin site", () => {
     expect(new Set(fetch.mock.calls.map(([url]) => url))).toEqual(
       new Set(Object.keys(answers)),
     );
+    // Only the owner uses it, so there is nothing to measure.
+    expect(startAnalytics).not.toHaveBeenCalled();
   });
 });

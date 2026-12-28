@@ -76,6 +76,51 @@ header {
   border-bottom: 1px solid var(--border);
 }
 
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  padding: var(--space-20) var(--space-32);
+  border-top: 1px solid var(--border);
+}
+
+a {
+  color: var(--accent-sakura);
+}
+
+header a,
+footer a {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.policies {
+  align-items: center;
+  padding-top: var(--space-32);
+}
+
+.policies > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+}
+
+.policy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-24);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.policy h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+}
+
 h1 {
   background: var(--gradient-accent);
   background-clip: text;
@@ -306,7 +351,8 @@ td {
 
 @media (width < 768px) {
   header,
-  main {
+  main,
+  footer {
     padding-inline: var(--space-16);
   }
 

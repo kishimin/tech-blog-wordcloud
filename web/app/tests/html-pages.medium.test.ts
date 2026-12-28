@@ -1,4 +1,4 @@
-// Medium: it reads the files that Vite builds the two pages from.
+// Medium: it reads the files that Vite builds the pages from.
 import { access, readFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
 
@@ -7,6 +7,7 @@ const file = (path: string): URL => new URL(`../${path}`, import.meta.url);
 describe.each([
   { path: "index.html", title: "ブログモ" },
   { path: "admin/index.html", title: "ブログモ — 管理" },
+  { path: "privacy/index.html", title: "プライバシーポリシー — ブログモ" },
 ])("$path", ({ path, title }) => {
   test("names the app in the browser's tab", async () => {
     const html = await readFile(file(path), "utf8");
