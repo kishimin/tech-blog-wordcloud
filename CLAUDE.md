@@ -27,6 +27,7 @@
 - **トークンを持たない構成を保つ。** デプロイは Workers Builds、Actions から Worker への認証は GitHub の OIDC、
   管理サイトは Access で行い、API トークンや共有の秘密を GitHub Secrets・Worker の secret に置く設計を持ち込まない。
   必要になったら、先に Issue で理由を残してオーナーの承認を得る。
+  例外は、Worker が解析を起動するための `GITHUB_DISPATCH_TOKEN` 1 つだけである（2026-12-28 オーナー承認、#36。`docs/design.md` 8.2）。
 - **秘密情報をリポジトリとログに出さない。** Webhook の URL、OIDC・Access の JWT の中身、オーナーのメールアドレスを
   コード・ログ・Issue・PR に書かない。アカウント ID・D1 の ID・Access の AUD は識別子であり、設定ファイルに書いてよい。
 - **CI を弱めない。** 整形・Lint・型・テスト・カバレッジ 80%・ミューテーションスコア 80%・ワークフロー検査・秘密情報検査の
