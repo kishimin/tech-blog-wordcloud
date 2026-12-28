@@ -148,6 +148,7 @@ describe("removing an excluded word", () => {
   test("is asked about first, and sends nothing until it is confirmed", async () => {
     const api = await renderAdmin();
     api.fetchWords.mockResolvedValue(["もの"]);
+    api.fetchRuns.mockResolvedValue([WAITING, DONE]);
 
     await click(button("「こと」を削除"));
 

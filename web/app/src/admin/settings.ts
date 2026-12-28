@@ -24,3 +24,6 @@ export interface Run {
   readonly status: RunStatus;
   readonly url: string | null;
 }
+
+export const hasEnded = ({ status }: Run): boolean =>
+  status === "success" || status === "failure";

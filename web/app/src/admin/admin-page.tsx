@@ -5,7 +5,7 @@ import { RemovalDialog } from "./removal-dialog";
 import { RunsSection } from "./runs-section";
 import { Section } from "./section";
 import { SectionNav } from "./section-nav";
-import type { Run, Settings } from "./settings";
+import { hasEnded, type Run, type Settings } from "./settings";
 import { AccountsForm, PartsOfSpeechForm } from "./settings-forms";
 import { useChanges } from "./use-changes";
 import { useSource } from "./use-source";
@@ -18,6 +18,11 @@ const SAVED = {
 };
 const REMOVED = { ...SAVED, failed: "削除できませんでした。" };
 const REQUESTED = { done: SOON, failed: "解析を依頼できませんでした。" };
+const PUBLISHED = "反映されました";
+const ANALYSIS_FAILED = "解析に失敗しました";
+
+/** The answer to a request is worth more frequent reads than the list is by itself. */
+const AWAITED_REFRESH_MS = 5_000;
 
 const SECTIONS = {
   runs: { id: "runs", title: "解析の状態" },
@@ -46,10 +51,31 @@ export const AdminPage = ({ api }: { readonly api: AdminApi }): JSX.Element => {
   useEffect(() => {
     latestRuns.current = runs.value;
   }, [runs.value]);
-  const { busy, notice, make } = useChanges(() => {
+  const { busy, notice, make, conclude } = useChanges(() => {
     setOutdatedRuns(latestRuns.current);
     runs.retry();
   });
+  const awaited = notice?.awaited === true;
+  // One run takes all that wait, so once none is left, the newest tells how this one went.
+  const [newest] =
+    runs.value !== outdatedRuns && runs.value?.every(hasEnded) === true
+      ? runs.value
+      : [];
+  if (awaited && newest !== undefined) {
+    const published = newest.status === "success";
+    conclude(published, published ? PUBLISHED : ANALYSIS_FAILED);
+  }
+  const { loading: readingRuns, retry: readRuns } = runs;
+  useEffect(() => {
+    // Not an interval: a new read would give up a slow one before it is answered.
+    if (!awaited || readingRuns) {
+      return;
+    }
+    const timer = setTimeout(readRuns, AWAITED_REFRESH_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [awaited, readingRuns, readRuns]);
   /** What was saved since `read` was read. */
   const [savedHere, setSavedHere] = useState<{
     readonly read: Settings;

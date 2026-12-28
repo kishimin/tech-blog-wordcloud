@@ -5,6 +5,7 @@ import { AdminApiError } from "../src/admin/admin-api";
 import type { Entry } from "../src/admin/settings";
 import {
   alerts,
+  DONE,
   ENGINE,
   fakeAdminApi,
   reasonOf,
@@ -12,6 +13,7 @@ import {
   section,
   status,
   submit,
+  WAITING,
 } from "./support/admin-page";
 import { button, click, type } from "./support/page";
 
@@ -74,6 +76,7 @@ describe("the entries", () => {
   test("lose one that is confirmed to be removed", async () => {
     const api = await renderAdmin();
     api.fetchEntries.mockResolvedValue([]);
+    api.fetchRuns.mockResolvedValue([WAITING, DONE]);
 
     await click(button("「架空エンジン」を削除"));
     expect(api.removeEntry).not.toHaveBeenCalled();
@@ -93,6 +96,7 @@ describe("adding an entry", () => {
   test("sends it normalized, and shows the entries as they are then", async () => {
     const api = await renderAdmin();
     api.fetchEntries.mockResolvedValue([ENGINE, TURBINE]);
+    api.fetchRuns.mockResolvedValue([WAITING, DONE]);
     await fill({ ...TURBINE, surface: " 架空タービン ", reading: "ｶｸｳﾀｰﾋﾞﾝ" });
 
     await click(add());
