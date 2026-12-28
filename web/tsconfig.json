@@ -27,6 +27,8 @@
     "../acceptance",
     "*/vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.production.config.ts",
+    "e2e"
   ]
 }
