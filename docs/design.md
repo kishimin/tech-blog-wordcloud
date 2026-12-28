@@ -512,6 +512,7 @@ GitHub にも Worker にも値を置かない（NFR-3）。マイグレーショ
 | 種類 | GitHub の fine-grained personal access token |
 | 対象 | `kishimin/tech-blog-wordcloud` だけ |
 | 権限 | Actions の Read and write だけ（Metadata の読み取りは自動で付く） |
+| 期限 | 366 日（組織の上限。無期限は選べない）。2026-12-28 に作るものは 2027-12-29 に切れるので、その前に作り直す |
 
 この権限で漏れたときにできることは、このリポジトリのワークフローの起動・停止・取り消しと、実行の記録の削除までで、コードは変えられない。
 失効すると、Worker のログに `analysis_start_failed 401` が出て、起動は GitHub の `schedule` だけになる。作り直して同じ名前で入れ直す。
