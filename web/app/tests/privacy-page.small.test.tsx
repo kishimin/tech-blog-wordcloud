@@ -28,6 +28,8 @@ describe("the privacy policy", () => {
     expect(text).toContain("Google Analytics");
     expect(text).toContain("Cookie");
     expect(text).toContain("欧州経済領域（EEA）、英国、スイス");
+    // Google is still asked without cookies, so blocking them is no way to refuse.
+    expect(text).toContain("Cookieは保存されませんが、計測は止まりません");
     expect(
       screen
         .getByRole("link", { name: "Google Analytics オプトアウト アドオン" })

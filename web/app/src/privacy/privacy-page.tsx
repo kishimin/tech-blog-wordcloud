@@ -46,7 +46,7 @@ export const PrivacyPage = (): JSX.Element => (
           <a href="https://tools.google.com/dlpage/gaoptout?hl=ja">
             Google Analytics オプトアウト アドオン
           </a>
-          をブラウザに入れるか、ブラウザの設定でCookieを無効にしてください。Googleによる情報の扱いは、
+          をブラウザに入れてください。ブラウザの設定でCookieを無効にすると、Cookieは保存されませんが、計測は止まりません。Googleによる情報の扱いは、
           <a href="https://policies.google.com/technologies/partner-sites?hl=ja">
             Googleのサービスを使用するサイトやアプリから収集した情報のGoogleによる使用
           </a>
