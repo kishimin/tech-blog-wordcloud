@@ -69,12 +69,19 @@ test.describe("the viewing page", () => {
     await view.open();
     const imageOfAll = await view.image(await site.first("all"));
 
-    // Not the newest one: the tab opens with it, so its title would change nothing.
-    const article = (await site.units())
-      .filter(({ type }) => type === "article")
-      .at(-1);
+    const articles = (await site.units()).filter(
+      ({ type }) => type === "article",
+    );
+    // Not the newest one: the tab opens with it, so its title would change nothing. And not
+    // one whose title finds others too, as that of an article posted on both media does.
+    const article = articles
+      .slice(1)
+      .find(
+        ({ label }) =>
+          articles.filter((other) => other.label.includes(label)).length === 1,
+      );
     if (article === undefined) {
-      throw new Error("the site has no article");
+      throw new Error("the site has no article that its title alone finds");
     }
     await view.choose(article);
     const image = await view.image(article, { after: imageOfAll });
