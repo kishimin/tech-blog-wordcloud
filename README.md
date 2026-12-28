@@ -31,7 +31,8 @@ The repository holds the analysis (`analysis/`, Python) and the Worker and scree
 The development foundation (the checks that every pull request has to pass), the Worker's D1 schema and APIs, and both screens exist so far:
 `web/migrations/` creates the tables, and `web/worker/` serves the internal API (`/api/internal`, called by the analysis workflow with its GitHub OIDC token), the admin API (`/api/admin`, for the owner behind Cloudflare Access) and the public API (`/api/public`).
 `.github/workflows/analyze.yml` asks the Worker for work on a schedule and runs the analysis when there is some.
-`web/app/` holds the viewing page (`/`) and the admin site (`/admin/`).
+`web/app/` holds the viewing page (`/`), the privacy policy (`/privacy/`) and the admin site (`/admin/`).
+The published public pages are measured with Google Analytics, and the contact form is a Google form (`docs/design.md` 5.1).
 `web/wrangler.jsonc` describes the Worker that Cloudflare Workers Builds deploys from `main`; no workflow here deploys, so no Cloudflare token is stored.
 The requirements are in `docs/requirements.md` and the design is in `docs/design.md` (section 7 describes the checks).
 
