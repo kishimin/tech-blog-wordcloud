@@ -187,6 +187,15 @@ bun run --cwd web e2e
 `e2e:install` downloads the Chromium build that the locked Playwright needs, and does nothing when it is already there.
 `e2e` builds the screens and the Worker, serves the screens on `127.0.0.1:47317` and answers the public API itself, so it needs no Worker and no network.
 
+Browser tests of the published site, which no CI job runs:
+
+```bash
+bun run --cwd web e2e:production
+```
+
+They need the network and check the version that is live, not your branch.
+They only read: they do not sign in, save settings, start an analysis or send the contact form, and Google Analytics does not count them.
+
 `markdown` job:
 
 ```bash

@@ -435,7 +435,7 @@ ADR-0004 に従う。
 | --- | --- | --- |
 | small | 1 プロセス、I/O なし | 本文の抽出、語の判定、集計、色と大きさの計算 |
 | medium | ローカルの依存（Sudachi の辞書、Miniflare の D1、スタブの HTTP） | Sudachi の解析、Worker の API、取得のリトライ |
-| large | ブラウザ（Playwright） | 閲覧画面と管理サイトの E2E、Acceptance Test |
+| large | ブラウザ（Playwright）、公開中のサイト | 閲覧画面と管理サイトの E2E、Acceptance Test、公開中のサイトの E2E |
 
 Worker のテストは、Node の Vitest から Miniflare の D1 に `web/migrations/` を適用し、Hono のアプリへ直接要求を渡して行う。
 `@cloudflare/vitest-pool-workers` は Vitest 4 までの対応で、このリポジトリの Vitest 5 では使えない（2026-12-19 に確認）。
@@ -453,6 +453,14 @@ Worker のテストで、操作に対して送る要求と表示は、管理用 
 
 Worker の Acceptance Test は `acceptance/` に置き、`typescript` ジョブの Vitest で動かす（ADR-0069 に従い、ファイル名を列挙する）。
 画面の Acceptance Test も `acceptance/` に置き、`web/playwright.config.ts` の `testMatch` にファイル名を列挙して動かす。
+公開中のサイトの E2E は `web/e2e/` に置き、`bun run --cwd web e2e:production` で動かす。ほかのテストは API の応答を差し替えるので、
+デプロイの失敗、空の D1、Access の設定の漏れを見つけられない。それを補うためのもので、次のように作る。
+
+- Acceptance Test には入れず、`pull_request` の CI でも動かさない。見ているのは公開中の版で、PR の変更ではないためである。
+- 読むだけにする。ログイン、設定の保存、解析の依頼、フォームの送信をしない。管理用 API には `GET` だけを送る。
+- 記事は増えて変わるので、語や数をテストに書かない。画面の表示は、その画面が受け取った API の応答と比べる。
+- Google Analytics への通信を止め、テストのアクセスを計測に含めない。
+
 デプロイの設定は、動かして分かる振る舞いだけを Acceptance Test で確かめ、`wrangler.jsonc` などに書いた値は `web/worker/tests/` の
 通常のテストで確かめる。設定の値は後で正当に変わることがあり、Acceptance Test に固定すると直せなくなるためである（2026-12-25 オーナー承認、#9）。
 

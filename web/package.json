@@ -17,6 +17,7 @@
     "test:coverage": "vitest run --coverage --coverage.thresholds.lines=80 --coverage.thresholds.branches=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80",
     "e2e:install": "playwright install chromium",
     "e2e": "playwright test",
+    "e2e:production": "playwright test --config playwright.production.config.ts",
     "markdown": "markdownlint-cli2 \"../**/*.md\" --config ../.markdownlint-cli2.jsonc",
     "mutation": "stryker run",
     "mutation:weekly": "stryker run stryker.weekly.config.json"
